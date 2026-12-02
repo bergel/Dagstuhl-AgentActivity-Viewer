@@ -1,0 +1,1201 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent activity</title>
+<style>
+:root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101523; color: #eef2ff; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { width: min(1120px, calc(100% - 2rem)); margin: 0 auto; padding: 3.5rem 0; }
+h1 { font-size: clamp(2.4rem, 7vw, 4rem); letter-spacing: -.055em; margin: 0 0 .45rem; }
+p { line-height: 1.65; }
+.summary { font-weight: 650; color: #b6f2dd; margin: 0; }
+.source { font-size: .875rem; overflow-wrap: anywhere; color: #aeb8d2; }
+.note { max-width: 74ch; color: #c3cee6; margin-bottom: 2rem; }
+article { background: #192134; border: 1px solid #35425e; border-radius: 14px; margin: 0 0 1.15rem; overflow: hidden; }
+.call-head { padding: 1rem 1.25rem .4rem; display: flex; justify-content: space-between; gap: .75rem 2rem; flex-wrap: wrap; }
+h2 { font-size: 1.125rem; margin: 0 0 .25rem; }
+time, .breakdown, .metrics span, .call-stats span { color: #b7c3df; font-size: .875rem; }
+.call-stats, .metrics { display: flex; gap: .75rem 1.5rem; flex-wrap: wrap; }
+strong { display: block; font-variant-numeric: tabular-nums; }
+.call-stats strong { color: #b6f2dd; }
+.breakdown { padding: 0 1.25rem 1rem; }
+.command { border-top: 1px solid #35425e; padding: .85rem 1.25rem; display: grid; grid-template-columns: minmax(0, 1fr) 11rem; gap: 1rem; align-items: start; }
+pre { margin: 0; padding: .8rem 1rem; border-radius: 8px; background: #0e1525; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 4; }
+code { font: .9rem/1.6 ui-monospace, SFMono-Regular, Consolas, monospace; }
+.metrics { padding: .25rem 0; flex-direction: column; }
+.metrics .exit { align-self: flex-start; padding: .12rem .5rem; border-radius: 6px; background: #25314c; }
+.metrics .failure { color: #ffd1a0; }
+@media (max-width: 620px) { main { padding-top: 2rem; } .command { grid-template-columns: minmax(0, 1fr); } .metrics { flex-direction: row; align-items: center; } }
+
+.timeline { background: #192134; border: 1px solid #35425e; border-radius: 14px; padding: 1.25rem; margin-bottom: 1.75rem; }
+.timeline h2 { font-size: 1.4rem; }
+.timeline p { margin: .4rem 0 1rem; color: #c3cee6; font-size: .9rem; }
+.timeline-scroll { overflow-x: auto; padding: .25rem; }
+.plot { min-width: 39rem; --bar-color: #b6f2dd; }
+.plot.tokens { --bar-color: #b6a9ff; margin-top: 1rem; }
+.plot h3 { margin: 0 0 .4rem; font-size: .95rem; }
+.plot ol { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: .25rem; }
+.plot a { display: block; position: relative; height: 7rem; color: #eef2ff; text-decoration: none; text-align: center; border-radius: 6px; background: #121b2c; --chart-height: 4.65rem; }
+.plot a:hover, .plot a:focus-visible { background: #25314c; }
+.bar { position: absolute; bottom: 1.4rem; left: 18%; width: 64%; height: calc(var(--chart-height) * var(--height)); background: var(--bar-color); border-radius: 4px 4px 0 0; }
+.bar-value { position: absolute; left: 0; right: 0; top: .15rem; font-size: .85rem; font-variant-numeric: tabular-nums; }
+.command-number { position: absolute; bottom: 0; inset-inline: 0; border-top: 1px solid #35425e; color: #c3cee6; font-size: .85rem; }
+.command:target { background: #263650; }
+
+.scatter { max-width: 39rem; margin: 0 0 1.5rem; }
+.scatter figcaption { font-size: .95rem; font-weight: 700; margin-bottom: .45rem; }
+.scatter-y-label, .scatter-x-label, .scatter-y-ticks, .scatter-x-ticks { font-size: .85rem; color: #b7c3df; }
+.scatter-y-label { margin-bottom: .4rem; }
+.scatter-grid { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: .85rem; padding-right: 1rem; }
+.scatter-area { height: 8rem; position: relative; border: 1px solid #53617e; background: linear-gradient(#35425e, #35425e) center / 100% 1px no-repeat, linear-gradient(#35425e, #35425e) center / 1px 100% no-repeat, #121b2c; }
+.scatter-y-ticks, .scatter-x-ticks { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
+.scatter-y-ticks { flex-direction: column; align-items: flex-end; margin-block: -.55rem; }
+.scatter-x-ticks, .scatter-x-label { grid-column: 2; }
+.scatter-x-ticks { margin-top: .55rem; }
+.scatter-x-label { text-align: center; margin-top: .25rem; }
+.scatter-point { position: absolute; left: var(--x); bottom: var(--y); transform: translate(-50%, 50%); width: 1.05rem; height: 1.05rem; border: 3px solid transparent; border-radius: 50%; background: #b6f2dd padding-box; }
+.scatter-point:hover, .scatter-point:focus-visible { background-color: #fff; outline: 2px solid #b6f2dd; z-index: 1; }
+
+.kind-discovery { --kind-color: #b6f2dd; }
+.kind-inspection { --kind-color: #c5b7ff; }
+.kind-artifact { --kind-color: #ffcd8b; }
+.kind-legend { display: flex; flex-wrap: wrap; gap: .55rem 1rem; margin: 0 0 1.25rem; padding: 0; list-style: none; }
+.kind-legend a { display: inline-flex; gap: .35rem; align-items: baseline; color: #eef2ff; font-size: .875rem; text-decoration-color: #7784a6; text-underline-offset: .2em; }
+.kind-range { color: #b7c3df; }
+.kind-dot { display: inline-block; flex: 0 0 .6rem; width: .6rem; height: .6rem; border-radius: 50%; background: var(--kind-color); align-self: center; }
+.call-kind { display: inline-block; margin-inline-start: .35rem; color: var(--kind-color); font-size: .875rem; font-weight: 500; }
+article:target { border-color: var(--kind-color); }
+.plot .bar { background: var(--kind-color); }
+.scatter-point { background-color: var(--kind-color); }
+
+.call-summary { display: flex; align-items: flex-start; cursor: pointer; list-style: none; }
+.call-summary::-webkit-details-marker { display: none; }
+.call-summary::before { content: "+"; color: var(--kind-color); font-size: 1.25rem; line-height: 1.2; margin: 1rem 0 0 1.25rem; }
+details[open] > .call-summary::before { content: "−"; }
+.call-summary:hover { background: #202b42; }
+.call-summary:focus-visible { outline: 2px solid var(--kind-color); outline-offset: -3px; }
+.call-summary .call-head { flex: 1; padding-inline-start: .7rem; }
+details:not([open]) .call-head { padding-bottom: 1rem; }
+.call-title { display: block; font-size: 1.125rem; font-weight: 700; margin-bottom: .25rem; }
+.call-metrics { padding: .5rem 1.25rem; }
+
+.row-stats { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .6rem 1rem; width: min(100%, 39rem); }
+.row-label { display: block; color: #b7c3df; font-size: .875rem; line-height: 1.25; }
+.row-value.is-nonzero { color: #ffd1a0; }
+@media (max-width: 720px) { .row-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+.plot.context { margin-top: 1rem; }
+.plot.context p { margin: 0 0 .45rem; }
+
+.chart-legend { border-top: 1px solid #35425e; margin-top: 1rem; padding-top: .75rem; }
+.chart-legend h3 { margin: 0 0 .45rem; font-size: .95rem; }
+.chart-legend .kind-legend { margin-bottom: 0; }
+
+.trajectory-picker { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem 1rem; margin: .85rem 0 1.15rem; }
+.trajectory-picker label { font-weight: 650; }
+.trajectory-picker input { max-width: 100%; color: #eef2ff; font: inherit; }
+.trajectory-picker button, .trajectory-picker input::file-selector-button { background: #25314c; color: #eef2ff; border: 1px solid #53617e; border-radius: 6px; padding: .3rem .6rem; font: inherit; cursor: pointer; }
+#trajectory-folder, #trajectory-status { color: #b6f2dd; font-size: .9rem; }
+.kind-other { --kind-color: #9dcaff; }
+
+.hotspots { background: #192134; border: 1px solid #35425e; border-radius: 14px; padding: 1.25rem; margin-bottom: 1.75rem; }
+.hotspots h2 { font-size: 1.4rem; }
+.hotspots p { margin: .35rem 0 0; color: #c3cee6; font-size: .9rem; }
+.hotspots ol { margin: .85rem 0 0; padding-inline-start: 1.5rem; }
+.hotspots li { padding: .6rem 0; }
+.hotspots li + li { border-top: 1px solid #35425e; }
+.hotspot-row { display: flex; justify-content: space-between; gap: .5rem 1rem; align-items: baseline; }
+.hotspot-row a { color: #eef2ff; overflow-wrap: anywhere; }
+.hotspot-row code { margin-inline-start: .4rem; color: #b6f2dd; }
+.hotspot-row strong { white-space: nowrap; color: #b6f2dd; }
+
+.elapsed h3 { font-size: 1rem; margin: 1rem 0 0; }
+.elapsed > p > strong { display: inline; }
+.elapsed-bar { display: flex; height: .6rem; border-radius: 6px; overflow: hidden; margin-top: .9rem; }
+.elapsed-bar span:first-child { background: #c5b7ff; }
+.elapsed-bar span:last-child { background: #b6f2dd; }
+.elapsed-metrics { display: flex; flex-wrap: wrap; gap: .55rem 1.5rem; margin: .65rem 0; }
+.elapsed-metrics dt { color: #c3cee6; font-size: .875rem; }
+.elapsed-metrics dd { margin: 0; font-weight: 650; }
+
+.trajectory-overview { display: flex; flex-wrap: wrap; gap: .75rem 2rem; background: #192134; border: 1px solid #35425e; border-radius: 14px; padding: 1rem 1.25rem; margin: 0 0 1rem; }
+.trajectory-overview dt, .trajectory-overview span { color: #b7c3df; font-size: .875rem; }
+.trajectory-overview dd { color: #b6f2dd; font-size: 1.55rem; font-weight: 700; margin: .15rem 0; font-variant-numeric: tabular-nums; }
+
+.trajectory-prompt { background: #192134; border: 1px solid #35425e; border-radius: 14px; padding: 1rem 1.25rem; margin-bottom: 1rem; }
+.trajectory-prompt blockquote { margin: .5rem 0 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.trajectory-prompt p { margin: .5rem 0 0; color: #b7c3df; }
+
+.blueprint { background: #192134; border: 1px solid #35425e; border-radius: 14px; padding: 1rem 1.25rem; margin-bottom: 1rem; }
+.blueprint-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+.blueprint-head button { background: #25314c; color: #eef2ff; border: 1px solid #53617e; border-radius: 6px; padding: .3rem .6rem; font: inherit; font-size: .875rem; cursor: pointer; margin: .15rem 0; }
+.blueprint > p, .blueprint-missing { color: #c3cee6; font-size: .875rem; margin: .35rem 0 .75rem; }
+.blueprint-row + .blueprint-row { border-top: 1px solid #35425e; padding-top: .65rem; }
+.blueprint-name { margin: 0 0 .45rem; overflow-wrap: anywhere; font-size: .875rem; }
+.blueprint-name strong { display: inline; margin-right: .4rem; }
+.blueprint-name span { color: #b7c3df; }
+.blueprint-track { position: relative; height: 1rem; background: #101523; border-radius: .3rem; overflow: hidden; }
+.blueprint-span, .blueprint-tool { position: absolute; inset-block: 0; }
+.blueprint-span, .blueprint-key.gap { background: #9380db; }
+.blueprint-tool, .blueprint-key.tool { background: #b6f2dd; }
+.blueprint-axis { display: flex; justify-content: space-between; color: #b7c3df; font-size: .8rem; }
+.blueprint-stats, .blueprint-legend { display: flex; flex-wrap: wrap; gap: .5rem 1.4rem; margin: .55rem 0 .75rem; }
+.blueprint-stats dt, .blueprint-legend { color: #c3cee6; font-size: .85rem; }
+.blueprint-stats dd { margin: .1rem 0 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+.blueprint-legend { padding: .6rem 0 0; list-style: none; margin-bottom: 0; border-top: 1px solid #35425e; }
+.blueprint-key { display: inline-block; width: .75rem; height: .75rem; border-radius: .15rem; vertical-align: -.05rem; margin-right: .3rem; }
+.model-delivery-note { color: #b7c3df; font-size: .875rem; margin: 0; padding: 0 1.25rem 1rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>Agent activity</h1>
+<div class="trajectory-picker">
+  <label for="trajectory-file">Open a trajectory (.jsonl)</label>
+  <input id="trajectory-file" type="file" accept=".jsonl,application/jsonl,application/x-ndjson">
+  <button type="button" id="open-trajectory" hidden>Open a trajectory (.jsonl)</button>
+  <button type="button" id="choose-trajectory-folder" hidden>Set trajectory folder</button>
+  <span id="trajectory-folder" role="status"></span>
+  <span id="trajectory-status" role="status"></span>
+</div>
+<div id="trajectory-view">
+<div id="initial-overview"></div>
+<div id="trajectory-blueprint"></div>
+<p class="summary">December 2, 2026 · 9 tool calls · 10 shell commands</p>
+<p class="source">rollout-2026-12-02T09-33-09-01a235e2-dce6-7c52-8fbb-d540d06c6e87.jsonl</p>
+<section class="timeline" aria-labelledby="timeline-heading">
+  <h2 id="timeline-heading">Command timeline</h2>
+  <p>Commands run from left to right in rollout order. Commands 1 and 2 ran in parallel. Select a bar or command number to see the shell command.</p>
+<figure class="scatter">
+  <figcaption>Runtime vs. tool output tokens</figcaption>
+  <div class="scatter-y-label">Tool output tokens</div>
+  <div class="scatter-grid">
+    <div class="scatter-y-ticks" aria-hidden="true"><span>6,000</span><span>3,000</span><span>0</span></div>
+    <div class="scatter-area"><a href="#command-1" class="scatter-point kind-discovery" style="--x:14.3333%;--y:4.1000%" aria-label="Command 1 · 43 ms · 246 tool output tokens · Repository discovery" title="Command 1 · 43 ms · 246 tool output tokens · Repository discovery"></a><a href="#command-2" class="scatter-point kind-discovery" style="--x:0.0000%;--y:1.4500%" aria-label="Command 2 · 0 ms · 87 tool output tokens · Repository discovery" title="Command 2 · 0 ms · 87 tool output tokens · Repository discovery"></a><a href="#command-3" class="scatter-point kind-discovery" style="--x:0.0000%;--y:43.1333%" aria-label="Command 3 · 0 ms · 2,588 tool output tokens · Repository discovery" title="Command 3 · 0 ms · 2,588 tool output tokens · Repository discovery"></a><a href="#command-4" class="scatter-point kind-inspection" style="--x:0.0000%;--y:34.2333%" aria-label="Command 4 · 0 ms · 2,054 tool output tokens · Source inspection" title="Command 4 · 0 ms · 2,054 tool output tokens · Source inspection"></a><a href="#command-5" class="scatter-point kind-inspection" style="--x:0.0000%;--y:28.6667%" aria-label="Command 5 · 0 ms · 1,720 tool output tokens · Source inspection" title="Command 5 · 0 ms · 1,720 tool output tokens · Source inspection"></a><a href="#command-6" class="scatter-point kind-inspection" style="--x:0.0000%;--y:44.1333%" aria-label="Command 6 · 0 ms · 2,648 tool output tokens · Source inspection" title="Command 6 · 0 ms · 2,648 tool output tokens · Source inspection"></a><a href="#command-7" class="scatter-point kind-inspection" style="--x:0.0000%;--y:91.3000%" aria-label="Command 7 · 0 ms · 5,478 tool output tokens · Source inspection" title="Command 7 · 0 ms · 5,478 tool output tokens · Source inspection"></a><a href="#command-8" class="scatter-point kind-inspection" style="--x:76.6667%;--y:45.0333%" aria-label="Command 8 · 230 ms · 2,702 tool output tokens · Source inspection" title="Command 8 · 230 ms · 2,702 tool output tokens · Source inspection"></a><a href="#command-9" class="scatter-point kind-inspection" style="--x:0.0000%;--y:16.0167%" aria-label="Command 9 · 0 ms · 961 tool output tokens · Source inspection" title="Command 9 · 0 ms · 961 tool output tokens · Source inspection"></a><a href="#command-10" class="scatter-point kind-artifact" style="--x:94.6667%;--y:0.3167%" aria-label="Command 10 · 284 ms · 19 tool output tokens · Graph generation and validation" title="Command 10 · 284 ms · 19 tool output tokens · Graph generation and validation"></a></div>
+    <div class="scatter-x-ticks" aria-hidden="true"><span>0</span><span>150</span><span>300</span></div>
+    <div class="scatter-x-label">Runtime (ms)</div>
+  </div>
+</figure>
+  <div class="timeline-scroll" tabindex="0" role="region" aria-label="Command charts">
+    <div class="plot runtime"><h3>Runtime (ms)</h3><ol><li class="kind-discovery"><a href="#command-1" aria-label="Command 1, 43 milliseconds · Repository discovery"><span class="bar-value" aria-hidden="true">43</span><span class="bar" style="--height: 0.14333" aria-hidden="true"></span><span class="command-number" aria-hidden="true">1</span></a></li><li class="kind-discovery"><a href="#command-2" aria-label="Command 2, 0 milliseconds · Repository discovery"><span class="bar-value" aria-hidden="true">0</span><span class="bar" style="--height: 0.00000" aria-hidden="true"></span><span class="command-number" aria-hidden="true">2</span></a></li><li class="kind-discovery"><a href="#command-3" aria-label="Command 3, 0 milliseconds · Repository discovery"><span class="bar-value" aria-hidden="true">0</span><span class="bar" style="--height: 0.00000" aria-hidden="true"></span><span class="command-number" aria-hidden="true">3</span></a></li><li class="kind-inspection"><a href="#command-4" aria-label="Command 4, 0 milliseconds · Source inspection"><span class="bar-value" aria-hidden="true">0</span><span class="bar" style="--height: 0.00000" aria-hidden="true"></span><span class="command-number" aria-hidden="true">4</span></a></li><li class="kind-inspection"><a href="#command-5" aria-label="Command 5, 0 milliseconds · Source inspection"><span class="bar-value" aria-hidden="true">0</span><span class="bar" style="--height: 0.00000" aria-hidden="true"></span><span class="command-number" aria-hidden="true">5</span></a></li><li class="kind-inspection"><a href="#command-6" aria-label="Command 6, 0 milliseconds · Source inspection"><span class="bar-value" aria-hidden="true">0</span><span class="bar" style="--height: 0.00000" aria-hidden="true"></span><span class="command-number" aria-hidden="true">6</span></a></li><li class="kind-inspection"><a href="#command-7" aria-label="Command 7, 0 milliseconds · Source inspection"><span class="bar-value" aria-hidden="true">0</span><span class="bar" style="--height: 0.00000" aria-hidden="true"></span><span class="command-number" aria-hidden="true">7</span></a></li><li class="kind-inspection"><a href="#command-8" aria-label="Command 8, 230 milliseconds · Source inspection"><span class="bar-value" aria-hidden="true">230</span><span class="bar" style="--height: 0.76667" aria-hidden="true"></span><span class="command-number" aria-hidden="true">8</span></a></li><li class="kind-inspection"><a href="#command-9" aria-label="Command 9, 0 milliseconds · Source inspection"><span class="bar-value" aria-hidden="true">0</span><span class="bar" style="--height: 0.00000" aria-hidden="true"></span><span class="command-number" aria-hidden="true">9</span></a></li><li class="kind-artifact"><a href="#command-10" aria-label="Command 10, 284 milliseconds · Graph generation and validation"><span class="bar-value" aria-hidden="true">284</span><span class="bar" style="--height: 0.94667" aria-hidden="true"></span><span class="command-number" aria-hidden="true">10</span></a></li></ol></div>
+    <div class="plot tokens"><h3>Tool output tokens</h3><ol><li class="kind-discovery"><a href="#command-1" aria-label="Command 1, 246 tokens · Repository discovery"><span class="bar-value" aria-hidden="true">246</span><span class="bar" style="--height: 0.04100" aria-hidden="true"></span><span class="command-number" aria-hidden="true">1</span></a></li><li class="kind-discovery"><a href="#command-2" aria-label="Command 2, 87 tokens · Repository discovery"><span class="bar-value" aria-hidden="true">87</span><span class="bar" style="--height: 0.01450" aria-hidden="true"></span><span class="command-number" aria-hidden="true">2</span></a></li><li class="kind-discovery"><a href="#command-3" aria-label="Command 3, 2,588 tokens · Repository discovery"><span class="bar-value" aria-hidden="true">2,588</span><span class="bar" style="--height: 0.43133" aria-hidden="true"></span><span class="command-number" aria-hidden="true">3</span></a></li><li class="kind-inspection"><a href="#command-4" aria-label="Command 4, 2,054 tokens · Source inspection"><span class="bar-value" aria-hidden="true">2,054</span><span class="bar" style="--height: 0.34233" aria-hidden="true"></span><span class="command-number" aria-hidden="true">4</span></a></li><li class="kind-inspection"><a href="#command-5" aria-label="Command 5, 1,720 tokens · Source inspection"><span class="bar-value" aria-hidden="true">1,720</span><span class="bar" style="--height: 0.28667" aria-hidden="true"></span><span class="command-number" aria-hidden="true">5</span></a></li><li class="kind-inspection"><a href="#command-6" aria-label="Command 6, 2,648 tokens · Source inspection"><span class="bar-value" aria-hidden="true">2,648</span><span class="bar" style="--height: 0.44133" aria-hidden="true"></span><span class="command-number" aria-hidden="true">6</span></a></li><li class="kind-inspection"><a href="#command-7" aria-label="Command 7, 5,478 tokens · Source inspection"><span class="bar-value" aria-hidden="true">5,478</span><span class="bar" style="--height: 0.91300" aria-hidden="true"></span><span class="command-number" aria-hidden="true">7</span></a></li><li class="kind-inspection"><a href="#command-8" aria-label="Command 8, 2,702 tokens · Source inspection"><span class="bar-value" aria-hidden="true">2,702</span><span class="bar" style="--height: 0.45033" aria-hidden="true"></span><span class="command-number" aria-hidden="true">8</span></a></li><li class="kind-inspection"><a href="#command-9" aria-label="Command 9, 961 tokens · Source inspection"><span class="bar-value" aria-hidden="true">961</span><span class="bar" style="--height: 0.16017" aria-hidden="true"></span><span class="command-number" aria-hidden="true">9</span></a></li><li class="kind-artifact"><a href="#command-10" aria-label="Command 10, 19 tokens · Graph generation and validation"><span class="bar-value" aria-hidden="true">19</span><span class="bar" style="--height: 0.00317" aria-hidden="true"></span><span class="command-number" aria-hidden="true">10</span></a></li></ol></div>
+    <div class="plot context">
+      <h3>Context window growth</h3>
+      <p>Model input tokens per call, including cached input. The first call spans both of its commands.</p>
+      <ol>
+      <li class="kind-discovery" style="grid-column: span 2"><a href="#call-1" aria-label="Call 1, 17,356 model input tokens"><span class="bar-value" aria-hidden="true">17,356</span><span class="bar" style="--height: 0.43390" aria-hidden="true"></span><span class="command-number" aria-hidden="true">Call 1</span></a></li>
+      <li class="kind-discovery" style="grid-column: span 1"><a href="#call-2" aria-label="Call 2, 18,041 model input tokens"><span class="bar-value" aria-hidden="true">18,041</span><span class="bar" style="--height: 0.45103" aria-hidden="true"></span><span class="command-number" aria-hidden="true">Call 2</span></a></li>
+      <li class="kind-inspection" style="grid-column: span 1"><a href="#call-3" aria-label="Call 3, 21,116 model input tokens"><span class="bar-value" aria-hidden="true">21,116</span><span class="bar" style="--height: 0.52790" aria-hidden="true"></span><span class="command-number" aria-hidden="true">Call 3</span></a></li>
+      <li class="kind-inspection" style="grid-column: span 1"><a href="#call-4" aria-label="Call 4, 23,763 model input tokens"><span class="bar-value" aria-hidden="true">23,763</span><span class="bar" style="--height: 0.59408" aria-hidden="true"></span><span class="command-number" aria-hidden="true">Call 4</span></a></li>
+      <li class="kind-inspection" style="grid-column: span 1"><a href="#call-5" aria-label="Call 5, 25,787 model input tokens"><span class="bar-value" aria-hidden="true">25,787</span><span class="bar" style="--height: 0.64467" aria-hidden="true"></span><span class="command-number" aria-hidden="true">Call 5</span></a></li>
+      <li class="kind-inspection" style="grid-column: span 1"><a href="#call-6" aria-label="Call 6, 29,102 model input tokens"><span class="bar-value" aria-hidden="true">29,102</span><span class="bar" style="--height: 0.72755" aria-hidden="true"></span><span class="command-number" aria-hidden="true">Call 6</span></a></li>
+      <li class="kind-inspection" style="grid-column: span 1"><a href="#call-7" aria-label="Call 7, 34,504 model input tokens"><span class="bar-value" aria-hidden="true">34,504</span><span class="bar" style="--height: 0.86260" aria-hidden="true"></span><span class="command-number" aria-hidden="true">Call 7</span></a></li>
+      <li class="kind-inspection" style="grid-column: span 1"><a href="#call-8" aria-label="Call 8, 37,799 model input tokens"><span class="bar-value" aria-hidden="true">37,799</span><span class="bar" style="--height: 0.94498" aria-hidden="true"></span><span class="command-number" aria-hidden="true">Call 8</span></a></li>
+      <li class="kind-artifact" style="grid-column: span 1"><a href="#call-9" aria-label="Call 9, 39,125 model input tokens"><span class="bar-value" aria-hidden="true">39,125</span><span class="bar" style="--height: 0.97813" aria-hidden="true"></span><span class="command-number" aria-hidden="true">Call 9</span></a></li>
+      </ol>
+    </div>
+  </div>
+  <div class="chart-legend">
+    <h3>Call type by color</h3>
+    <ul class="kind-legend" aria-label="Call kinds"><li class="kind-discovery"><a href="#call-1"><span class="kind-dot" aria-hidden="true"></span>Repository discovery<span class="kind-range">Calls 1–2</span></a></li><li class="kind-inspection"><a href="#call-3"><span class="kind-dot" aria-hidden="true"></span>Source inspection<span class="kind-range">Calls 3–8</span></a></li><li class="kind-artifact"><a href="#call-9"><span class="kind-dot" aria-hidden="true"></span>Graph generation and validation<span class="kind-range">Call 9</span></a></li></ul>
+  </div>
+</section>
+<div id="initial-elapsed"></div>
+<div id="initial-exit-one"></div>
+<div id="initial-hotspots"></div>
+<p class="note">Runtime and tool output tokens come from each shell command’s result. Model response tokens include the input context and generated output for the whole tool call. Cached input is included in input tokens.</p>
+<article class="kind-discovery" id="call-1">
+      <details>
+        <summary class="call-summary"><span class="call-head">
+        <span><span class="call-title">Call 1 <span class="call-kind">Repository discovery</span></span><time datetime="2026-12-02T08:34:14.162Z">08:34:14.162 UTC</time></span><span class="row-stats"><span><strong class="row-value">0.2 s</strong><span class="row-label">Call wall time</span></span><span><strong class="row-value">17,356</strong><span class="row-label">Model input tokens</span></span><span><strong class="row-value">94</strong><span class="row-label">Model output tokens</span></span><span><strong class="row-value">All zero</strong><span class="row-label">Shell exits</span></span></span></span></summary>
+        <div class="call-metrics">
+        <span class="call-stats">
+          <span><strong>17,450</strong><span>Model response tokens</span></span>
+        </span>
+      </div>
+      <div class="breakdown">13,696 cached input tokens</div>
+      <div class="command" id="command-1">
+          <pre><code>rg --files -g &#x27;*.jl&#x27; -g &#x27;AGENTS.md&#x27; | head -80</code></pre>
+          <div class="metrics">
+            <div><strong>43 ms</strong><span>Runtime</span></div>
+            <div><strong>246</strong><span>Tool output tokens</span></div>
+            <span class="exit success">Exit 0</span>
+          </div>
+        </div><div class="command" id="command-2">
+          <pre><code>git status --short; which julia; ls -a</code></pre>
+          <div class="metrics">
+            <div><strong>0 ms</strong><span>Runtime</span></div>
+            <div><strong>87</strong><span>Tool output tokens</span></div>
+            <span class="exit success">Exit 0</span>
+          </div>
+        </div>
+    
+      </details>
+    </article><article class="kind-discovery" id="call-2">
+      <details>
+        <summary class="call-summary"><span class="call-head">
+        <span><span class="call-title">Call 2 <span class="call-kind">Repository discovery</span></span><time datetime="2026-12-02T08:34:18.725Z">08:34:18.725 UTC</time></span><span class="row-stats"><span><strong class="row-value">0.1 s</strong><span class="row-label">Call wall time</span></span><span><strong class="row-value">18,041</strong><span class="row-label">Model input tokens</span></span><span><strong class="row-value">71</strong><span class="row-label">Model output tokens</span></span><span><strong class="row-value is-nonzero">1 nonzero</strong><span class="row-label">Shell status</span></span></span></span></summary>
+        <div class="call-metrics">
+        <span class="call-stats">
+          <span><strong>18,112</strong><span>Model response tokens</span></span>
+        </span>
+      </div>
+      <div class="breakdown">13,696 cached input tokens</div>
+      <div class="command" id="command-3">
+          <pre><code>git ls-files &#x27;*.jl&#x27;
+rg -n &#x27;^\s*(function|macro|module|struct|mutable struct|include\b)&#x27; src lsp.jl benchmark test docs/make.jl
+julia --version</code></pre>
+          <div class="metrics">
+            <div><strong>0 ms</strong><span>Runtime</span></div>
+            <div><strong>2,588</strong><span>Tool output tokens</span></div>
+            <span class="exit failure">Exit 1</span>
+          </div>
+        </div>
+    
+      </details>
+    </article><article class="kind-inspection" id="call-3">
+      <details>
+        <summary class="call-summary"><span class="call-head">
+        <span><span class="call-title">Call 3 <span class="call-kind">Source inspection</span></span><time datetime="2026-12-02T08:34:22.089Z">08:34:22.089 UTC</time></span><span class="row-stats"><span><strong class="row-value">0.1 s</strong><span class="row-label">Call wall time</span></span><span><strong class="row-value">21,116</strong><span class="row-label">Model input tokens</span></span><span><strong class="row-value">90</strong><span class="row-label">Model output tokens</span></span><span><strong class="row-value">Exit 0</strong><span class="row-label">Shell status</span></span></span></span></summary>
+        <div class="call-metrics">
+        <span class="call-stats">
+          <span><strong>21,206</strong><span>Model response tokens</span></span>
+        </span>
+      </div>
+      <div class="breakdown">17,280 cached input tokens</div>
+      <div class="command" id="command-4">
+          <pre><code>ls -d ~/.julia/juliaup/*/bin/julia
+rg -n &#x27;^[[:space:]]*[^#].*\)\s*=|^\s*(@\w+ )?function|^\s*.*-&gt;&#x27; src lsp.jl benchmark test/common.jl</code></pre>
+          <div class="metrics">
+            <div><strong>0 ms</strong><span>Runtime</span></div>
+            <div><strong>2,054</strong><span>Tool output tokens</span></div>
+            <span class="exit success">Exit 0</span>
+          </div>
+        </div>
+    
+      </details>
+    </article><article class="kind-inspection" id="call-4">
+      <details>
+        <summary class="call-summary"><span class="call-head">
+        <span><span class="call-title">Call 4 <span class="call-kind">Source inspection</span></span><time datetime="2026-12-02T08:34:25.134Z">08:34:25.134 UTC</time></span><span class="row-stats"><span><strong class="row-value">0.1 s</strong><span class="row-label">Call wall time</span></span><span><strong class="row-value">23,763</strong><span class="row-label">Model input tokens</span></span><span><strong class="row-value">62</strong><span class="row-label">Model output tokens</span></span><span><strong class="row-value">Exit 0</strong><span class="row-label">Shell status</span></span></span></span></summary>
+        <div class="call-metrics">
+        <span class="call-stats">
+          <span><strong>23,825</strong><span>Model response tokens</span></span>
+        </span>
+      </div>
+      <div class="breakdown">20,864 cached input tokens</div>
+      <div class="command" id="command-5">
+          <pre><code>ls -a ~/.juliaup
+ls /Applications
+rg -n &#x27;append!|remove_prefix_from_filename|should_be_excluded&#x27; src
+cat lsp.jl</code></pre>
+          <div class="metrics">
+            <div><strong>0 ms</strong><span>Runtime</span></div>
+            <div><strong>1,720</strong><span>Tool output tokens</span></div>
+            <span class="exit success">Exit 0</span>
+          </div>
+        </div>
+    
+      </details>
+    </article><article class="kind-inspection" id="call-5">
+      <details>
+        <summary class="call-summary"><span class="call-head">
+        <span><span class="call-title">Call 5 <span class="call-kind">Source inspection</span></span><time datetime="2026-12-02T08:34:28.645Z">08:34:28.645 UTC</time></span><span class="row-stats"><span><strong class="row-value">0.1 s</strong><span class="row-label">Call wall time</span></span><span><strong class="row-value">25,787</strong><span class="row-label">Model input tokens</span></span><span><strong class="row-value">103</strong><span class="row-label">Model output tokens</span></span><span><strong class="row-value">Exit 0</strong><span class="row-label">Shell status</span></span></span></span></summary>
+        <div class="call-metrics">
+        <span class="call-stats">
+          <span><strong>25,890</strong><span>Model response tokens</span></span>
+        </span>
+      </div>
+      <div class="breakdown">13,696 cached input tokens</div>
+      <div class="command" id="command-6">
+          <pre><code>ls -a ~/.julia
+rg -n &#x27;^(function|[A-Za-z_].*\(|end)|\b(run_lint|lint_text|generate_report|print_report|is_fatal|register_rule)\b&#x27; src/interface.jl
+cat src/ReLint.jl src/rules/rules.jl test/common.jl
+cat benchmark/*.jl</code></pre>
+          <div class="metrics">
+            <div><strong>0 ms</strong><span>Runtime</span></div>
+            <div><strong>2,648</strong><span>Tool output tokens</span></div>
+            <span class="exit success">Exit 0</span>
+          </div>
+        </div>
+    
+      </details>
+    </article><article class="kind-inspection" id="call-6">
+      <details>
+        <summary class="call-summary"><span class="call-head">
+        <span><span class="call-title">Call 6 <span class="call-kind">Source inspection</span></span><time datetime="2026-12-02T08:34:31.982Z">08:34:31.982 UTC</time></span><span class="row-stats"><span><strong class="row-value">0.1 s</strong><span class="row-label">Call wall time</span></span><span><strong class="row-value">29,102</strong><span class="row-label">Model input tokens</span></span><span><strong class="row-value">115</strong><span class="row-label">Model output tokens</span></span><span><strong class="row-value">Exit 0</strong><span class="row-label">Shell status</span></span></span></span></summary>
+        <div class="call-metrics">
+        <span class="call-stats">
+          <span><strong>29,217</strong><span>Model response tokens</span></span>
+        </span>
+      </div>
+      <div class="breakdown">23,680 cached input tokens</div>
+      <div class="command" id="command-7">
+          <pre><code>ls -la ~/.julia/juliaup
+sed -n &#x27;245,318p;335,399p;408,450p;490,645p;650,690p;695,755p;770,875p&#x27; src/interface.jl
+rg -n &#x27;^[[:space:]]*[^#].*\)\s*=|^\s*(@\w+ )?function&#x27; test/fixtures</code></pre>
+          <div class="metrics">
+            <div><strong>0 ms</strong><span>Runtime</span></div>
+            <div><strong>5,478</strong><span>Tool output tokens</span></div>
+            <span class="exit success">Exit 0</span>
+          </div>
+        </div>
+    
+      </details>
+    </article><article class="kind-inspection" id="call-7">
+      <details>
+        <summary class="call-summary"><span class="call-head">
+        <span><span class="call-title">Call 7 <span class="call-kind">Source inspection</span></span><time datetime="2026-12-02T08:34:36.132Z">08:34:36.132 UTC</time></span><span class="row-stats"><span><strong class="row-value">0.4 s</strong><span class="row-label">Call wall time</span></span><span><strong class="row-value">34,504</strong><span class="row-label">Model input tokens</span></span><span><strong class="row-value">148</strong><span class="row-label">Model output tokens</span></span><span><strong class="row-value">Exit 0</strong><span class="row-label">Shell status</span></span></span></span></summary>
+        <div class="call-metrics">
+        <span class="call-stats">
+          <span><strong>34,652</strong><span>Model response tokens</span></span>
+        </span>
+      </div>
+      <div class="breakdown">25,728 cached input tokens</div>
+      <div class="command" id="command-8">
+          <pre><code>find ~/.julia/juliaup -name julia -type f
+sed -n &#x27;17,165p;190,234p&#x27; src/interface.jl
+cat src/rules/utils.jl
+rg -n &#x27;is_fatal|relint_disabler|lint_text|register_|should_be_excluded&#x27; src/rules
+rg -n &#x27;run_lint_on_dir\(p|run_lint_on_dir\(rootpath|run_lint\(filename&#x27; src/interface.jl
+cat test/fixtures/*.jl</code></pre>
+          <div class="metrics">
+            <div><strong>230 ms</strong><span>Runtime</span></div>
+            <div><strong>2,702</strong><span>Tool output tokens</span></div>
+            <span class="exit success">Exit 0</span>
+          </div>
+        </div>
+    
+      </details>
+    </article><article class="kind-inspection" id="call-8">
+      <details>
+        <summary class="call-summary"><span class="call-head">
+        <span><span class="call-title">Call 8 <span class="call-kind">Source inspection</span></span><time datetime="2026-12-02T08:34:43.049Z">08:34:43.049 UTC</time></span><span class="row-stats"><span><strong class="row-value">0.1 s</strong><span class="row-label">Call wall time</span></span><span><strong class="row-value">37,799</strong><span class="row-label">Model input tokens</span></span><span><strong class="row-value">187</strong><span class="row-label">Model output tokens</span></span><span><strong class="row-value is-nonzero">1 nonzero</strong><span class="row-label">Shell status</span></span></span></span></summary>
+        <div class="call-metrics">
+        <span class="call-stats">
+          <span><strong>37,986</strong><span>Model response tokens</span></span>
+        </span>
+      </div>
+      <div class="breakdown">34,432 cached input tokens</div>
+      <div class="command" id="command-9">
+          <pre><code>nl -ba src/interface.jl | sed -n &#x27;292,314p;342,354p&#x27;
+rg -n &#x27;function|\brelint_disabler\b&#x27; src/rules
+git status --short -- call-graph.dot
+command -v dot</code></pre>
+          <div class="metrics">
+            <div><strong>0 ms</strong><span>Runtime</span></div>
+            <div><strong>961</strong><span>Tool output tokens</span></div>
+            <span class="exit failure">Exit 1</span>
+          </div>
+        </div>
+    
+      </details>
+    </article><article class="kind-artifact" id="call-9">
+      <details>
+        <summary class="call-summary"><span class="call-head">
+        <span><span class="call-title">Call 9 <span class="call-kind">Graph generation and validation</span></span><time datetime="2026-12-02T08:35:18.846Z">08:35:18.846 UTC</time></span><span class="row-stats"><span><strong class="row-value">0.5 s</strong><span class="row-label">Call wall time</span></span><span><strong class="row-value">39,125</strong><span class="row-label">Model input tokens</span></span><span><strong class="row-value">1,723</strong><span class="row-label">Model output tokens</span></span><span><strong class="row-value">Exit 0</strong><span class="row-label">Shell status</span></span></span></span></summary>
+        <div class="call-metrics">
+        <span class="call-stats">
+          <span><strong>40,848</strong><span>Model response tokens</span></span>
+        </span>
+      </div>
+      <div class="breakdown">37,760 cached input tokens</div>
+      <div class="command" id="command-10">
+          <pre><code>cat &gt; call-graph.dot &lt;&lt;&#x27;EOF&#x27;
+digraph ReLint {
+  // Static calls between repository-defined Julia methods and constructors.
+  // Caller -&gt; callee. Optional argument defaults and known callbacks are included.
+  // External library internals, top-level scripts, and macro-generated methods are omitted.
+  rankdir=LR;
+  node [shape=box];
+
+  subgraph cluster_package {
+    label=&quot;ReLint (src/)&quot;;
+    &quot;__init__()&quot;;
+    &quot;Base.==(LintGlobalReport, LintGlobalReport)&quot;;
+    &quot;register_rule!&quot;;
+    &quot;register_rules!&quot;;
+    &quot;register_rule_group!&quot;;
+    &quot;print_datadog_report&quot;;
+    &quot;MarkdownFormat()&quot;;
+    &quot;MarkdownFormat(String, String)&quot;;
+    &quot;LintContext(Rule)&quot;;
+    &quot;LintRuleReport/2&quot; -&gt; &quot;LintRuleReport/8&quot;;
+    &quot;LintGlobalReport/0&quot; -&gt; &quot;LintGlobalReport/3&quot;;
+    &quot;LintGlobalReport/3&quot; -&gt; &quot;LintGlobalReport/4&quot;;
+    &quot;LintGlobalReport/4&quot; -&gt; &quot;LintGlobalReport/5&quot;;
+    &quot;LintGlobalReport/5&quot; -&gt; &quot;LintGlobalReport/6&quot;;
+    &quot;LintGlobalReport/6&quot; -&gt; &quot;LintGlobalReport/7&quot;;
+    &quot;LintGlobalReport/7&quot; -&gt; &quot;LintGlobalReport(args...)&quot;;
+    &quot;Argus_result_to_LintRuleReport&quot; -&gt; &quot;LintRuleReport/8&quot;;
+    &quot;is_recommendation(LintRuleReport)&quot; -&gt; &quot;is_recommendation(Rule)&quot;;
+    &quot;is_violation(LintRuleReport)&quot; -&gt; &quot;is_violation(Rule)&quot;;
+    &quot;is_fatal(LintRuleReport)&quot; -&gt; &quot;is_fatal(Rule)&quot;;
+    &quot;should_be_excluded(Vector)&quot; -&gt; &quot;should_be_excluded(LintFileExclusion)&quot; [label=&quot;any callback&quot;];
+    &quot;extract_file_exclusions_from_precommit_file&quot; -&gt; &quot;LintFileExclusion&quot;;
+    &quot;register_rule_groups!&quot; -&gt; &quot;register_rule_group!&quot;;
+    &quot;lint_file&quot; -&gt; &quot;LintContext()&quot; [label=&quot;default&quot;];
+    &quot;lint_file&quot; -&gt; &quot;lint_text&quot;;
+    &quot;lint_text&quot; -&gt; &quot;LintContext()&quot; [label=&quot;default&quot;];
+    &quot;lint_text&quot; -&gt; &quot;Argus_result_to_LintRuleReport&quot;;
+    &quot;lint_text&quot; -&gt; {&quot;relint_disabler(AbstractString)&quot; &quot;relint_disabler(Rule, AbstractString)&quot;} [style=dashed, label=&quot;via Argus&quot;];
+    &quot;relint_disabler(AbstractString)&quot; -&gt; &quot;is_disable_all_comment&quot;;
+    &quot;relint_disabler(Rule, AbstractString)&quot; -&gt; {&quot;is_disable_comment&quot; &quot;is_disable_all_comment&quot; &quot;is_disable_rule_comment&quot;};
+    &quot;is_disable_rule_comment&quot; -&gt; &quot;is_disable_comment&quot;;
+
+    &quot;run_lint&quot; -&gt; &quot;run_lint_on_dir&quot; [color=red, label=&quot;interface.jl:346&quot;];
+    &quot;run_lint_on_dir&quot; -&gt; &quot;run_lint&quot; [color=red, label=&quot;interface.jl:296&quot;];
+    &quot;run_lint_on_dir&quot; -&gt; &quot;run_lint_on_dir&quot; [color=red, label=&quot;interface.jl:308&quot;];
+    &quot;run_lint&quot; -&gt; {&quot;LintGlobalReport/0&quot; &quot;PlainFormat()&quot; &quot;LintContext()&quot;} [label=&quot;defaults&quot;];
+    &quot;run_lint_on_dir&quot; -&gt; {&quot;LintGlobalReport/0&quot; &quot;PlainFormat()&quot; &quot;LintContext()&quot;} [label=&quot;defaults&quot;];
+    &quot;run_lint&quot; -&gt; {&quot;should_be_excluded(Vector)&quot; &quot;lint_file&quot; &quot;LintGlobalReport/7&quot; &quot;Base.append!(LintGlobalReport, LintGlobalReport)&quot;};
+    &quot;run_lint&quot; -&gt; {&quot;is_recommendation(LintRuleReport)&quot; &quot;is_violation(LintRuleReport)&quot; &quot;is_fatal(LintRuleReport)&quot;} [label=&quot;filter callbacks&quot;];
+    &quot;run_lint&quot; -&gt; {&quot;print_header(PlainFormat)&quot; &quot;print_header(MarkdownFormat)&quot; &quot;print_header(PreCommitFormat)&quot;};
+    &quot;run_lint&quot; -&gt; {&quot;print_report(PlainFormat)&quot; &quot;print_report(MarkdownFormat)&quot; &quot;print_report(PreCommitFormat)&quot;};
+    &quot;run_lint_on_text&quot; -&gt; {&quot;LintGlobalReport/0&quot; &quot;PlainFormat()&quot; &quot;LintContext()&quot;} [label=&quot;defaults&quot;];
+    &quot;run_lint_on_text&quot; -&gt; &quot;run_lint&quot; [label=&quot;open callback&quot;];
+    &quot;run_lint_on_text&quot; -&gt; {&quot;print_summary(PlainFormat)&quot; &quot;print_summary(MarkdownFormat)&quot; &quot;print_summary(PreCommitFormat)&quot;};
+    &quot;run_lint_on_text&quot; -&gt; {&quot;print_footer(PlainFormat)&quot; &quot;print_footer(MarkdownFormat)&quot; &quot;print_footer(PreCommitFormat)&quot;};
+    &quot;generate_report&quot; -&gt; {&quot;LintGlobalReport/0&quot; &quot;MarkdownFormat/4&quot; &quot;LintContext(Vector)&quot; &quot;LintContext/2&quot; &quot;extract_file_exclusions_from_precommit_file&quot; &quot;run_lint&quot; &quot;print_datadog_report&quot;};
+    &quot;print_summary(PreCommitFormat)&quot; -&gt; {&quot;PlainFormat()&quot; &quot;print_summary(PlainFormat)&quot;};
+    &quot;print_report(PlainFormat)&quot; -&gt; &quot;should_print_report&quot;;
+    &quot;print_report(MarkdownFormat)&quot; -&gt; {&quot;should_print_report&quot; &quot;remove_prefix_from_filename(String, MarkdownFormat)&quot;};
+    &quot;print_report(PreCommitFormat)&quot; -&gt; {&quot;should_print_report&quot; &quot;is_fatal(LintRuleReport)&quot;};
+    &quot;remove_prefix_from_filename(String, MarkdownFormat)&quot; -&gt; &quot;remove_prefix_from_filename(String, String)&quot;;
+  }
+
+  subgraph cluster_lsp {
+    label=&quot;LSP (lsp.jl)&quot;;
+    &quot;Range(NTuple, NTuple)&quot;;
+    &quot;Diagnostic&quot;;
+    &quot;send_lsp_message&quot;;
+    &quot;read_lsp_message&quot;;
+    &quot;@main&quot; -&gt; {&quot;read_lsp_message&quot; &quot;publish_diagnostics&quot; &quot;send_lsp_message&quot;};
+    &quot;publish_diagnostics&quot; -&gt; {&quot;lint_report_to_lsp_diagnostic&quot; &quot;Range(NTuple, NTuple)&quot; &quot;Diagnostic&quot; &quot;send_lsp_message&quot;};
+    &quot;lint_report_to_lsp_diagnostic&quot; -&gt; {&quot;Range(NTuple, NTuple)&quot; &quot;Diagnostic&quot;};
+  }
+  &quot;@main&quot; -&gt; &quot;LintContext()&quot;;
+  &quot;publish_diagnostics&quot; -&gt; &quot;lint_text&quot;;
+  &quot;lint_report_to_lsp_diagnostic&quot; -&gt; {&quot;is_recommendation(LintRuleReport)&quot; &quot;is_violation(LintRuleReport)&quot; &quot;is_fatal(LintRuleReport)&quot;};
+
+  subgraph cluster_tests {
+    label=&quot;Test helpers and fixtures (test/)&quot;;
+    &quot;has_values&quot;;
+    &quot;lint_has_error_test&quot; -&gt; &quot;count_lint_errors&quot;;
+    &quot;check_value&quot;;
+    &quot;check_value_correct&quot;;
+    &quot;check_value_isa&quot;;
+    &quot;api_check&quot;;
+    &quot;process_data&quot;;
+    &quot;process_data_correctly&quot;;
+    &quot;outer_function&quot; -&gt; &quot;outer_function::inner&quot;;
+    &quot;outer_function_correct&quot; -&gt; &quot;outer_function_correct::inner&quot;;
+  }
+  {&quot;lint_test&quot; &quot;count_lint_errors&quot;} -&gt; &quot;run_lint_on_text&quot;;
+  {&quot;lint_test&quot; &quot;count_lint_errors&quot; &quot;lint_has_error_test&quot;} -&gt; &quot;LintContext()&quot; [label=&quot;default&quot;];
+}
+EOF
+python3 - &lt;&lt;&#x27;PY&#x27;
+import re
+from graphlib import TopologicalSorter
+from pathlib import Path
+lines = Path(&#x27;call-graph.dot&#x27;).read_text().splitlines()
+graph = {}
+for line in lines:
+    if &#x27; -&gt; &#x27; not in line:
+        continue
+    a, b = line.split(&#x27; -&gt; &#x27;)
+    for src in re.findall(r&#x27;&quot;([^&quot;]+)&quot;&#x27;, a):
+        graph.setdefault(src, set()).update(re.findall(r&#x27;&quot;([^&quot;]+)&quot;&#x27;, b.split(&#x27; [&#x27;)[0]))
+cycles = set()
+def visit(start, path):
+    for dst in graph.get(path[-1], ()):
+        if dst == start:
+            cycles.add(min(tuple(path[i:] + path[:i]) for i in range(len(path))))
+        elif dst not in path:
+            visit(start, path + [dst])
+for src in graph:
+    visit(src, [src])
+print(sorted(cycles))
+assert cycles == {(&#x27;run_lint&#x27;, &#x27;run_lint_on_dir&#x27;), (&#x27;run_lint_on_dir&#x27;,)}
+PY
+git status --short -- call-graph.dot</code></pre>
+          <div class="metrics">
+            <div><strong>284 ms</strong><span>Runtime</span></div>
+            <div><strong>19</strong><span>Tool output tokens</span></div>
+            <span class="exit success">Exit 0</span>
+          </div>
+        </div>
+    
+      </details>
+    </article>
+</div>
+</main>
+<script>
+function revealTarget(hash) {
+  if (!/^#(?:call|command)-\d+$/.test(hash)) return;
+  const target = document.getElementById(hash.slice(1));
+  if (!target) return;
+  const details = target.closest('details') || target.querySelector('details');
+  if (details) details.open = true;
+  return target;
+}
+
+function revealLinkedTarget() {
+  const target = revealTarget(window.location.hash);
+  if (target) target.scrollIntoView();
+}
+
+document.addEventListener('click', (event) => {
+  const link = event.target.closest('a[href^="#"]');
+  if (!link || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  revealTarget(link.hash);
+});
+window.addEventListener('hashchange', revealLinkedTarget);
+revealLinkedTarget();
+const kinds = {
+  discovery: 'Repository discovery',
+  inspection: 'Source inspection',
+  artifact: 'File changes and validation',
+  other: 'Other tool activity',
+};
+const format = new Intl.NumberFormat('en');
+const number = (value) => Number.isFinite(value) ? format.format(value) : '—';
+const escapeHTML = (value) => String(value ?? '').replace(/[&<>"']/g,
+  (character) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[character]));
+
+function toolCommands(payload) {
+  const input = payload.arguments ?? payload.input ?? '';
+  try {
+    const args = typeof input === 'string' ? JSON.parse(input) : input;
+    if (args && typeof (args.cmd ?? args.command) === 'string') return [args.cmd ?? args.command];
+  } catch {
+    // The exec wrapper stores JavaScript source as its input.
+  }
+  if (payload.name === 'exec' && typeof input === 'string') {
+    const literals = input.matchAll(/\bcmd\s*:\s*("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\[\s\S]|[^`\\])*`)/g);
+    const commands = Array.from(literals, ([, literal]) => {
+      if (literal.startsWith('"')) {
+        try { return JSON.parse(literal); } catch { /* Keep the original text below. */ }
+      }
+      return literal.slice(1, -1).replace(/\\([\\'"`$nrt])/g,
+        (_, char) => ({n: '\n', r: '\r', t: '\t'}[char] ?? char));
+    });
+    if (commands.length) return commands;
+  }
+  return [typeof input === 'string' ? input || payload.name : JSON.stringify(input, null, 2)];
+}
+
+function outputMetrics(output) {
+  const blocks = Array.isArray(output) ? output.map((block) => block.text ?? '') : [output ?? ''];
+  const header = (text) => String(text).split(/^(?:Final )?Output:\s*$/m)[0];
+  const parseHeader = (text) => {
+    const result = {};
+    for (const [field, pattern] of [
+      ['seconds', /^Wall time:? ([\d.]+) seconds/m],
+      ['tokens', /^Original token count: (\d+)/m],
+      ['exit', /^Process exited with code (-?\d+)/m],
+    ]) {
+      const match = header(text).match(pattern);
+      if (match) result[field] = Number(match[1]);
+    }
+    return result;
+  };
+  const commands = [];
+  for (const block of blocks) {
+    try {
+      const value = typeof block === 'string' ? JSON.parse(block) : block;
+      for (const item of Array.isArray(value) ? value : [value]) {
+        const result = item?.value ?? item;
+        if (result && ('wall_time_seconds' in Object(result) || 'original_token_count' in Object(result))) {
+          commands.push({seconds: result.wall_time_seconds, tokens: result.original_token_count, exit: result.exit_code});
+        } else if (item?.status === 'rejected') {
+          commands.push({});
+        }
+      }
+    } catch {
+      // Plain-text results are read through their tool headers.
+    }
+  }
+  const metrics = parseHeader(blocks.join('\n'));
+  return {seconds: metrics.seconds ?? (commands.length === 1 ? commands[0].seconds : undefined),
+    commands: commands.length ? commands : [metrics]};
+}
+
+function matchToolOperations(call, metrics) {
+  // A wrapper can print the poll result as JSON and only the shell command's stdout.
+  const pollThenOutput = call.wrapper?.match(
+    /^\s*text\(await tools\.write_stdin\(\{\s*session_id:\s*(\d+)[^}]*\}\)\)\s*text\(\(await tools\.exec_command\([\s\S]*\)\)\.output\)\s*$/
+  );
+  if (pollThenOutput && call.commands.length === 1 && metrics.commands.length === 1 &&
+      Number.isFinite(metrics.commands[0].seconds)) {
+    call.commands.unshift(`Poll process session ${pollThenOutput[1]} (write_stdin)`);
+    metrics.commands.push({});
+  }
+  return metrics;
+}
+
+function classifyCall(commands) {
+  const text = commands.join('\n');
+  if (/(?:^|\n|;)\s*(?:cat\s*>|(?:mkdir|touch|mv|cp|rm|apply_patch|git commit)\b)/m.test(text)) return 'artifact';
+  if (/\brg --files\b|\bgit ls-files\b|\bwhich\s/.test(text)) return 'discovery';
+  if (/(?:^|\n|;)\s*(?:rg|cat|sed|nl|find|ls|head|tail|git status)\b/m.test(text)) return 'inspection';
+  return 'other';
+}
+
+function collectSpawnedAgents(output, agents) {
+  if (typeof output === 'string') {
+    try {
+      collectSpawnedAgents(JSON.parse(output), agents);
+    } catch {
+      // Only count agent IDs from structured spawn results.
+    }
+    return;
+  }
+  if (Array.isArray(output)) {
+    output.forEach((value) => collectSpawnedAgents(value, agents));
+    return;
+  }
+  if (!output || typeof output !== 'object' || output.error || output.isError) return;
+  const id = output.agent_id ?? output.new_agent_id;
+  if (typeof id === 'string' && id) agents.add(id);
+  for (const key of ['text', 'content', 'structuredContent', 'value', 'result']) {
+    if (output[key] !== undefined) collectSpawnedAgents(output[key], agents);
+  }
+}
+
+function parseTrajectory(text) {
+  const calls = new Map();
+  let pending = [];
+  const awaitingModel = new Set();
+  const agents = new Set();
+  let date;
+  let prompt;
+  const timing = {reasoning: [], commentary: [], finalResponses: []};
+  let firstEvent;
+  let lastEvent;
+  for (const [lineNumber, line] of text.split(/\r?\n/).entries()) {
+    if (!line.trim()) continue;
+    let record;
+    try {
+      record = JSON.parse(line);
+    } catch {
+      throw new Error(`Invalid JSON on line ${lineNumber + 1}.`);
+    }
+    if (!record || typeof record !== 'object') continue;
+    date ??= record.timestamp;
+    const payload = record.payload ?? {};
+    if (prompt === undefined && ((payload.type === 'message' && payload.role === 'user') || payload.type === 'user_message')) {
+      const blocks = Array.isArray(payload.content) ? payload.content.map((block) => block?.text) : [];
+      const parts = [typeof payload.message === 'string' ? payload.message : payload.content, ...blocks]
+        .filter((text) => typeof text === 'string' && text.trim() && !/^<environment_context(?:\s|>)/.test(text.trim()));
+      if (parts.length) prompt = parts.join('\n\n');
+    }
+    const timestamp = Date.parse(record.timestamp);
+    if (Number.isFinite(timestamp)) {
+      firstEvent ??= timestamp;
+      lastEvent = timestamp;
+      if (record.type === 'session_meta') timing.session ??= Date.parse(payload.timestamp);
+      if (payload.type === 'task_started') timing.start ??= timestamp;
+      if (payload.type === 'task_complete') {
+        timing.end = timestamp;
+        timing.recordedDuration = payload.duration_ms;
+      }
+      if (payload.type === 'reasoning') timing.reasoning.push(timestamp);
+      if (payload.type === 'message' && payload.role === 'assistant' && payload.phase === 'final_answer') timing.finalResponses.push(timestamp);
+      if (payload.type === 'message' && payload.role === 'assistant' && payload.phase === 'commentary') timing.commentary.push(timestamp);
+    }
+    if (/^(?:task_started|task_complete)$/.test(payload.type)) awaitingModel.clear();
+    const modelItem = record.type === 'response_item' && (
+      /^(?:reasoning|function_call|custom_tool_call)$/.test(payload.type) ||
+      (payload.type === 'message' && payload.role === 'assistant')
+    );
+    if (modelItem) {
+      for (const call of awaitingModel) call.resultFollowedByModel = true;
+      awaitingModel.clear();
+    }
+    if (/^(?:collab_agent_spawn_end|collab_spawn_end)$/.test(payload.type) && !payload.error) {
+      const agent = payload.new_agent_id ?? payload.receiver_thread_id ?? payload.agent_id;
+      if (typeof agent === 'string') agents.add(agent);
+    }
+    if (record.type === 'response_item' && /^(?:function_call|custom_tool_call)$/.test(payload.type) && payload.call_id) {
+      const commands = toolCommands(payload);
+      const call = {name: payload.name, timestamp: record.timestamp, commands, kind: classifyCall(commands),
+        wrapper: payload.name === 'exec' && typeof payload.input === 'string' ? payload.input : undefined};
+      calls.set(payload.call_id, call);
+      pending.push(call);
+    } else if (record.type === 'response_item' && /^(?:function_call_output|custom_tool_call_output)$/.test(payload.type)) {
+      const call = calls.get(payload.call_id);
+      if (call) {
+        call.metrics = matchToolOperations(call, outputMetrics(payload.output));
+        call.completedAt = record.timestamp;
+        const output = payload.output;
+        call.hasResultData = typeof output === 'string' ? output.length > 0
+          : Array.isArray(output) ? output.length > 0 : output != null;
+        if (call.hasResultData) awaitingModel.add(call);
+        const isSpawn = /(?:^|[._])spawn_agent$/.test(call.name);
+        const wrapsSpawn = /(?:^|[^\w])(?:tools\.)?spawn_agent\s*\(/.test(call.wrapper ?? '');
+        if (isSpawn || wrapsSpawn) collectSpawnedAgents(payload.output, agents);
+      }
+    } else if (record.type === 'token_usage_record' || payload.type === 'token_count') {
+      const usage = record.type === 'token_usage_record' ? payload.usage : payload.info?.last_token_usage;
+      if (!usage || !pending.length) continue;
+      for (const call of pending) {
+        call.usage = usage;
+        call.sharedUsage = pending.length > 1;
+      }
+      pending = [];
+    } else if (payload.type === 'task_complete') {
+      pending = [];
+    }
+  }
+  if (!calls.size) throw new Error('No supported tool calls were found in this rollout.');
+  if ([...calls.values()].some((call) => Math.max(Date.parse(call.timestamp), Date.parse(call.completedAt) || 0) > timing.end)) {
+    timing.end = undefined;
+    timing.recordedDuration = undefined;
+  }
+  timing.start ??= firstEvent;
+  timing.end ??= lastEvent;
+  return {date, calls: [...calls.values()], timing, agentCount: 1 + agents.size, subagentCount: agents.size, prompt};
+}
+
+function describeHotspot(command) {
+  if (/^Poll process session \d+ \(write_stdin\)$/.test(command)) {
+    return 'This operation polls a process that was already running. Its elapsed time includes waiting for the poll to return.';
+  }
+  if (/^cat\s*>\s*call-graph\.dot\b/m.test(command) && /\bassert\s+cycles\b/.test(command)) {
+    return 'This command writes the call graph, runs Python to check its cycles, and checks Git status. File creation and validation both contribute to the elapsed time, and the log gives only their combined runtime.';
+  }
+  if (/^find\s+.*juliaup/m.test(command) && /^rg\s/m.test(command)) {
+    return 'This command searches for Julia executables, inspects source files, and reads test fixtures. The directory traversal and source reads are plausible contributors, and the log gives one runtime for the whole batch.';
+  }
+  if (/^rg\s+--files\b/.test(command)) {
+    return 'This command walks the repository to list files matching its filters. The work depends on how much of the directory tree it has to visit, and the log gives no separate traversal timing.';
+  }
+  if (/\b(?:pytest|cargo test|npm test|pnpm test|go test|make|cmake|npm run build)\b/.test(command)) {
+    return 'This command runs a build or test task. Setup and the work launched by that task can contribute to the total, and the log gives no timing for individual phases.';
+  }
+  if (/^\s*(?:rg|grep|find|git ls-files)\b/m.test(command)) {
+    return 'This command searches or lists files. The scan scope and the cost of reading files can affect runtime, and the log gives no timing for individual reads.';
+  }
+  const lines = command.split(/\r?\n/).filter((line) => line.trim()).length;
+  return lines > 1
+    ? 'This entry runs a multi-line command as a single recorded operation. The log reports one elapsed time for the whole operation, so the slowest step is unknown.'
+    : 'This entry records the elapsed time for the command as a whole. The log gives no breakdown to identify the operation that took the most time.';
+}
+
+function renderHotspots(rows) {
+  const slowest = rows.filter((row) => row.runtime > 0)
+    .sort((a, b) => b.runtime - a.runtime || a.id - b.id)
+    .slice(0, 5);
+  const items = slowest.map(({id, command, runtime}) => {
+    const firstLine = command.trim().split(/\r?\n/, 1)[0];
+    const preview = firstLine.length > 120 ? firstLine.slice(0, 117) + '…' : firstLine;
+    return `<li><div class="hotspot-row"><a href="#command-${id}">Command ${id} <code>${escapeHTML(preview)}</code></a>
+      <strong>${number(runtime)} ms</strong></div><p>${describeHotspot(command)}</p></li>`;
+  }).join('');
+  return `<section class="hotspots" aria-labelledby="hotspot-heading"><h2 id="hotspot-heading">Runtime hotspots</h2>
+    ${items ? `<p>Up to five commands, ranked by recorded runtime. Commands with a positive recorded runtime are shown.</p><ol>${items}</ol>`
+      : '<p>No commands have a positive recorded runtime in this trajectory.</p>'}</section>`;
+}
+
+function renderExitOne(rows) {
+  const failed = rows.filter((row) => row.exit === 1);
+  const title = '<h2 id="exit-one-heading">Time and tokens for exit 1</h2>';
+  if (!failed.length) {
+    return `<section class="hotspots" aria-labelledby="exit-one-heading">${title}<p>No commands recorded exit code 1.</p></section>`;
+  }
+  const total = (values) => {
+    const known = values.filter(Number.isFinite);
+    if (!known.length) return '—';
+    return number(known.reduce((sum, value) => sum + value, 0)) +
+      (known.length < values.length ? ' (partial)' : '');
+  };
+  const affected = [...new Set(failed.map((row) => row.call))];
+  const usage = [...new Set(affected.map((call) => call.usage))];
+  const roundTrips = affected.map((call) => {
+    const delta = Date.parse(call.completedAt) - Date.parse(call.timestamp);
+    return delta >= 0 ? delta : undefined;
+  });
+  const stat = (label, value) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
+  const items = failed.map((row) => `<li><div class="hotspot-row"><a href="#command-${row.id}">Command ${row.id}
+    <code>${escapeHTML(row.command.trim().split(/\r?\n/, 1)[0].slice(0, 120))}</code></a>
+    <strong>${Number.isFinite(row.runtime) ? number(row.runtime) + ' ms' : 'Runtime unavailable'}</strong></div>
+    <p>${number(row.tokens)} tool output tokens · Exit 1</p></li>`).join('');
+  return `<section class="hotspots" aria-labelledby="exit-one-heading">${title}
+    <p>${failed.length} ${failed.length === 1 ? 'command' : 'commands'} exited with code 1 across ${affected.length} ${affected.length === 1 ? 'tool call' : 'tool calls'}.</p>
+    <dl class="elapsed-metrics">
+      ${stat('Reported command runtime (ms)', total(failed.map((row) => row.runtime)))}
+      ${stat('Command output tokens', total(failed.map((row) => row.tokens)))}
+      ${stat('Associated tool round trips (ms, summed)', total(roundTrips))}
+      ${stat('Associated model input tokens', total(usage.map((entry) => entry?.input_tokens)))}
+      ${stat('Associated model output tokens', total(usage.map((entry) => entry?.output_tokens)))}
+    </dl>
+    <p>Round trips cover entire tool calls. Model tokens cover entire responses, including input context and any other calls in those responses. Exit 1 can still produce useful output, so the log cannot establish how much time or token usage was avoidable.</p>
+    <ol>${items}</ol>
+  </section>`;
+}
+
+function renderElapsed(timing, calls, reportedMs) {
+  const {session, start, end, recordedDuration, reasoning, commentary, finalResponses} = timing;
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) {
+    return '<section class="hotspots"><h2>Where time was spent</h2><p>The rollout has too few timestamps to measure elapsed time.</p></section>';
+  }
+  const elapsed = end - start;
+  const before = Number.isFinite(session) ? Math.max(0, start - session) : 0;
+  const intervals = calls.map((call, index) => ({
+    from: Math.max(start, Date.parse(call.timestamp)),
+    to: Math.min(end, Date.parse(call.completedAt)),
+    call: index + 1,
+  })).filter(({from, to}) => Number.isFinite(from) && Number.isFinite(to) && to >= from)
+    .sort((a, b) => a.from - b.from);
+  const gaps = [];
+  let cursor = start;
+  let previous;
+  let toolTime = 0;
+  for (const interval of intervals) {
+    if (interval.from > cursor) gaps.push({from: cursor, to: interval.from, previous, next: interval.call});
+    const activeFrom = Math.max(interval.from, cursor);
+    if (interval.to >= activeFrom) {
+      toolTime += interval.to - activeFrom;
+      cursor = interval.to;
+      previous = interval.call;
+    }
+  }
+  if (cursor < end) gaps.push({from: cursor, to: end, previous});
+  const gapTime = elapsed - toolTime;
+  const duration = (ms) => ms >= 60000
+    ? `${Math.floor(ms / 60000)}m ${((ms % 60000) / 1000).toFixed(1)}s`
+    : `${(ms / 1000).toFixed(ms > 0 && ms < 1000 ? 3 : 1)}s`;
+  const fraction = (ms) => elapsed > 0 ? 100 * ms / elapsed : 0;
+  const shellTimes = calls.flatMap((call) => call.metrics?.commands ?? []).map((result) => result.seconds).filter(Number.isFinite);
+  const shellTime = shellTimes.reduce((sum, seconds) => sum + seconds * 1000, 0);
+  const label = ({previous, next}) => previous && next ? `Between calls ${previous} and ${next}` : next ? `Before call ${next}` : previous ? `After call ${previous}` : 'Across the recorded task';
+  const explanation = (gap) => {
+    const within = (event) => event >= gap.from && event <= gap.to;
+    const evidence = [reasoning.some(within) && 'a reasoning event', commentary.some(within) && 'an assistant progress message', finalResponses.some(within) && 'the final assistant response'].filter(Boolean);
+    if (gap.next && calls[gap.next - 1]?.kind === 'artifact') evidence.push(`the next tool call to ${calls[gap.next - 1].commands.some((command) => /(?:^|\n)cat\s*>\s*call-graph\.dot\b/.test(command)) ? 'write and validate the graph' : 'change or validate files'}`);
+    return evidence.length
+      ? `The log shows ${evidence.join(' and ')}. It doesn’t break down the time within this gap.`
+      : 'The log shows no timed work within this gap. It can include model generation, scheduling, or other waiting.';
+  };
+  const peaks = gaps.filter((gap) => gap.to > gap.from).sort((a, b) => (b.to - b.from) - (a.to - a.from)).slice(0, 5);
+  const missing = Number.isFinite(reportedMs) && reportedMs > elapsed + before
+    ? `<p>You reported ${duration(reportedMs)}. This file covers ${duration(elapsed + before)} from session creation through task completion, leaving ${duration(reportedMs - elapsed - before)} outside those timestamps.</p>`
+    : '';
+  return `<section class="hotspots elapsed" aria-labelledby="elapsed-heading">
+    <h2 id="elapsed-heading">Where time was spent</h2>
+    <p>Recorded task time <strong>${duration(elapsed)}</strong>${Number.isFinite(recordedDuration) ? ` · task-reported duration ${duration(recordedDuration)}` : ''}${before ? ` · session created ${duration(before)} before task start` : ''}</p>
+    ${missing}
+    <div class="elapsed-bar" aria-hidden="true"><span style="width:${fraction(gapTime)}%"></span><span style="width:${fraction(toolTime)}%"></span></div>
+    <dl class="elapsed-metrics"><div><dt>Outside matched tool calls</dt><dd>${duration(gapTime)} · ${fraction(gapTime).toFixed(1)}%</dd></div>
+    <div><dt>Tool request to result</dt><dd>${duration(toolTime)} · ${fraction(toolTime).toFixed(1)}%</dd></div>
+    ${shellTimes.length ? `<div><dt>Reported shell runtimes</dt><dd>${duration(shellTime)}</dd></div>` : ''}</dl>
+    <p>Tool time uses matched request and result timestamps and counts overlaps once. Shell runtimes are a separate sum and can overlap. Gaps include any uninstrumented work; reasoning events mark activity without measuring its duration.</p>
+    ${peaks.length ? `<h3>Longest gaps</h3><ol>${peaks.map((gap) => `<li><div class="hotspot-row"><span>${gap.next ? `<a href="#call-${gap.next}">${label(gap)}</a>` : label(gap)}</span><strong>${duration(gap.to - gap.from)}</strong></div><p>${explanation(gap)}</p></li>`).join('')}</ol>` : ''}
+  </section>`;
+}
+
+function renderOverview({timing, agentCount, subagentCount, prompt}) {
+  const hasElapsed = Number.isFinite(timing.start) && Number.isFinite(timing.end) && timing.end >= timing.start;
+  const seconds = hasElapsed ? Math.round((timing.end - timing.start) / 100) / 10 : 0;
+  const duration = hasElapsed
+    ? (seconds >= 60 ? `${Math.floor(seconds / 60)}m ${(seconds % 60).toFixed(1)}s` : `${seconds.toFixed(1)}s`)
+    : 'Unavailable';
+  return `<section class="trajectory-prompt" aria-labelledby="prompt-heading">
+    <h2 id="prompt-heading">Original prompt</h2>
+    ${prompt ? `<blockquote>${escapeHTML(prompt)}</blockquote>` : '<p>No initial user prompt was found in the rollout.</p>'}
+  </section><dl class="trajectory-overview">
+    <div><dt>Recorded trajectory duration</dt><dd>${duration}</dd></div>
+    <div><dt>Agents recorded</dt><dd>${number(agentCount)}</dd></div>
+    <div><dt>Sub-agents created</dt><dd>${number(subagentCount)}</dd><span>Unique successful creations recorded in this file</span></div>
+  </dl>`;
+}
+
+let blueprintBaseline;
+let blueprintCurrent;
+
+function blueprintData({timing, calls, agentCount}, filename) {
+  const {start, end} = timing;
+  const duration = Number.isFinite(start) && Number.isFinite(end) && end >= start ? end - start : undefined;
+  const intervals = calls.map((call) => [
+    Math.max(0, Date.parse(call.timestamp) - start),
+    Math.min(duration, Date.parse(call.completedAt) - start),
+  ]).filter(([from, to]) => Number.isFinite(from) && Number.isFinite(to) && to > from)
+    .sort(([a], [b]) => a - b);
+  const merged = [];
+  for (const [from, to] of intervals) {
+    const last = merged.at(-1);
+    if (last && from <= last[1]) last[1] = Math.max(last[1], to);
+    else merged.push([from, to]);
+  }
+  const input = calls.map((call) => call.usage?.input_tokens).filter(Number.isFinite);
+  const exits = calls.flatMap((call) => call.metrics?.commands ?? []).map((entry) => entry.exit).filter(Number.isInteger);
+  const toolTime = merged.reduce((sum, [from, to]) => sum + to - from, 0);
+  return {filename, duration, merged, toolTime, agentCount, calls: calls.length,
+    peak: input.length ? input.reduce((largest, value) => Math.max(largest, value), 0) : undefined,
+    exits: exits.length ? exits.filter((code) => code !== 0).length : undefined};
+}
+
+function renderBlueprint(current, baseline) {
+  const trajectories = baseline ? [baseline, current] : [current];
+  const limit = Math.max(0, ...trajectories.map((entry) => entry.duration ?? 0));
+  const seconds = (ms, places = 1) => Number.isFinite(ms) ? `${(ms / 1000).toFixed(places)} s` : '—';
+  const percent = (ms) => limit > 0 ? 100 * ms / limit : 0;
+  const cells = trajectories.map((entry, index) => {
+    const name = baseline && index === 0 ? 'Baseline' : 'Current';
+    const bar = Number.isFinite(entry.duration)
+      ? `<div class="blueprint-track" role="img" aria-label="${name}: ${seconds(entry.duration)} elapsed, ${seconds(entry.toolTime, 3)} in matched tool calls">
+        <span class="blueprint-span" style="width:${percent(entry.duration)}%"></span>
+        ${entry.merged.map(([from, to]) => `<span class="blueprint-tool" style="left:${percent(from)}%;width:${percent(to - from)}%"></span>`).join('')}</div>`
+      : '<p class="blueprint-missing">Elapsed time unavailable.</p>';
+    const stats = [
+      ['Elapsed', seconds(entry.duration)],
+      ['Tools', Number.isFinite(entry.duration) ? seconds(entry.toolTime, 3) : '—'],
+      ['Agents', number(entry.agentCount)],
+      ['Calls', number(entry.calls)],
+      ['Peak input tokens', number(entry.peak)],
+      ['Nonzero exits', number(entry.exits)],
+    ].map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('');
+    return `<div class="blueprint-row"><p class="blueprint-name"><strong>${name}</strong> <span>${escapeHTML(entry.filename)}</span></p>${bar}
+      ${Number.isFinite(entry.duration) ? `<div class="blueprint-axis" aria-hidden="true"><span>0 s</span><span>${seconds(limit)}</span></div>` : ''}
+      <dl class="blueprint-stats">${stats}</dl></div>`;
+  }).join('');
+  return `<section class="blueprint" aria-labelledby="blueprint-heading"><div class="blueprint-head">
+    <h2 id="blueprint-heading">Trajectory blueprint</h2>
+    <div><button type="button" data-blueprint="pin">${baseline ? 'Replace baseline' : 'Pin as baseline'}</button>
+    ${baseline ? '<button type="button" data-blueprint="clear">Clear baseline</button>' : ''}</div>
+    </div><p>${baseline ? 'Both rollouts use the same elapsed-time scale.' : 'Pin this rollout, then open another file to compare them on the same scale.'}</p>
+    ${cells}
+    <ul class="blueprint-legend"><li><span class="blueprint-key gap"></span>Outside matched tool calls</li>
+    <li><span class="blueprint-key tool"></span>Matched tool calls</li></ul></section>`;
+}
+
+function refreshBlueprint() {
+  const target = document.getElementById('trajectory-blueprint');
+  if (target && blueprintCurrent) target.innerHTML = renderBlueprint(blueprintCurrent, blueprintBaseline);
+}
+
+document.addEventListener('click', (event) => {
+  const button = event.target.closest('button[data-blueprint]');
+  if (!button || !blueprintCurrent) return;
+  const pin = button.dataset.blueprint === 'pin';
+  blueprintBaseline = pin ? blueprintCurrent : undefined;
+  refreshBlueprint();
+  document.querySelector(`[data-blueprint="${pin ? 'clear' : 'pin'}"]`)?.focus();
+});
+
+function modelDelivery(call) {
+  const logged = call.hasResultData;
+  const label = call.resultFollowedByModel ? 'Likely sent' : logged ? 'Unverified' : 'No result data';
+  const explanation = call.resultFollowedByModel
+    ? 'A tool result was recorded before subsequent model activity in the same task. The rollout has no request payload confirming what was sent.'
+    : logged ? 'A tool result was recorded without subsequent model activity in the same task.'
+      : 'The rollout contains no tool result data for this call.';
+  return {label, explanation};
+}
+
+function renderTrajectory({date, calls, timing, agentCount, subagentCount, prompt}, filename) {
+  let index = 0;
+  const rows = calls.flatMap((call, offset) => {
+    call.number = offset + 1;
+    return call.commands.map((command, i) => {
+      const result = call.metrics?.commands.length === call.commands.length ? call.metrics.commands[i] : {};
+      return {id: ++index, call, command, ...result,
+        runtime: Number.isFinite(result.seconds) ? Math.round(result.seconds * 1000) : undefined};
+    });
+  });
+  const max = (values) => Math.max(1, ...values.filter(Number.isFinite));
+  const runtimeMax = max(rows.map((row) => row.runtime));
+  const tokensMax = max(rows.map((row) => row.tokens));
+  const contextMax = max(calls.map((call) => call.usage?.input_tokens));
+  const ratio = (value, limit) => Number.isFinite(value) ? value / limit : 0;
+  const ticks = (limit) => [number(0), number(Math.round(limit / 2)), number(limit)];
+  const bar = (kind, target, label, value, limit, unit, span = 1) =>
+    `<li class="kind-${kind}" style="grid-column:span ${span}"><a href="#${target}" aria-label="${label}, ${number(value)} ${unit}">
+      <span class="bar-value" aria-hidden="true">${number(value)}</span>
+      <span class="bar" style="--height:${ratio(value, limit)}" aria-hidden="true"></span>
+      <span class="command-number" aria-hidden="true">${label}</span></a></li>`;
+  const plots = [
+    ['runtime', 'Runtime (ms)', rows.map((row) => bar(row.call.kind, `command-${row.id}`, row.id, row.runtime, runtimeMax, 'ms'))],
+    ['tokens', 'Tool output tokens', rows.map((row) => bar(row.call.kind, `command-${row.id}`, row.id, row.tokens, tokensMax, 'tokens'))],
+    ['context', 'Context window growth', calls.map((call) => bar(call.kind, `call-${call.number}`, `Call ${call.number}`, call.usage?.input_tokens, contextMax, 'model input tokens', call.commands.length))],
+  ];
+  const plotHTML = plots.map(([kind, label, bars]) => `<div class="plot ${kind}" style="min-width:${Math.max(28, rows.length * 4)}rem">
+    <h3>${label}</h3>${kind === 'context' ? '<p>Model input tokens per call, including cached input.</p>' : ''}
+    <ol style="grid-template-columns:repeat(${rows.length}, minmax(0, 1fr))">${bars.join('')}</ol></div>`).join('');
+  const points = rows.filter((row) => Number.isFinite(row.runtime) && Number.isFinite(row.tokens)).map((row) => {
+    const label = `Entry ${row.id} · ${number(row.runtime)} ms · ${number(row.tokens)} tool output tokens · ${kinds[row.call.kind]}`;
+    return `<a href="#command-${row.id}" class="scatter-point kind-${row.call.kind}" style="--x:${100 * ratio(row.runtime, runtimeMax)}%;--y:${100 * ratio(row.tokens, tokensMax)}%" aria-label="${label}" title="${label}"></a>`;
+  });
+  const axis = (values) => values.map((value) => `<span>${value}</span>`).join('');
+  const scatter = points.length ? `<figure class="scatter"><figcaption>Runtime vs. tool output tokens</figcaption><div class="scatter-y-label">Tool output tokens</div>
+    <div class="scatter-grid"><div class="scatter-y-ticks" aria-hidden="true">${axis(ticks(tokensMax).reverse())}</div><div class="scatter-area">${points.join('')}</div>
+    <div class="scatter-x-ticks" aria-hidden="true">${axis(ticks(runtimeMax))}</div><div class="scatter-x-label">Runtime (ms)</div></div></figure>` : '';
+  const legend = Object.entries(kinds).map(([kind, label]) => {
+    const call = calls.find((candidate) => candidate.kind === kind);
+    return call ? `<li class="kind-${kind}"><a href="#call-${call.number}"><span class="kind-dot" aria-hidden="true"></span>${label}</a></li>` : '';
+  }).join('');
+
+  const fields = (items) => items.map(([value, label]) => `<span><strong class="row-value">${value}</strong><span class="row-label">${label}</span></span>`).join('');
+  const byCall = new Map(calls.map((call) => [call, []]));
+  for (const row of rows) byCall.get(row.call).push(row);
+  const articles = calls.map((call) => {
+    const entries = byCall.get(call);
+    const exits = entries.filter((row) => Number.isInteger(row.exit));
+    const failed = exits.filter((row) => row.exit !== 0).length;
+    const status = failed ? `<span class="is-nonzero">${failed} nonzero</span>` : exits.length === entries.length ? 'Exit 0' : '—';
+    const delivery = modelDelivery(call);
+    const stats = fields([
+      [Number.isFinite(call.metrics?.seconds) ? `${number(call.metrics.seconds * 1000)} ms` : '—', 'Call wall time'],
+      [number(call.usage?.input_tokens), 'Model input tokens'],
+      [number(call.usage?.output_tokens), 'Model output tokens'],
+      [status, 'Shell exits'],
+      [delivery.label, 'Result to model'],
+    ]);
+    const commands = entries.map((row) => `<div class="command" id="command-${row.id}"><pre><code>${escapeHTML(row.command)}</code></pre>
+      <div class="metrics">${fields([[Number.isFinite(row.runtime) ? `${number(row.runtime)} ms` : '—', 'Runtime'], [number(row.tokens), 'Tool output tokens']])}
+      ${Number.isInteger(row.exit) ? `<span class="exit ${row.exit === 0 ? 'success' : 'failure'}">Exit ${row.exit}</span>` : ''}</div></div>`).join('');
+    return `<article class="kind-${call.kind}" id="call-${call.number}"><details><summary class="call-summary"><span class="call-head">
+      <span><span class="call-title">Call ${call.number} <span class="call-kind">${kinds[call.kind]}</span></span><time>${escapeHTML(call.timestamp ?? '')}</time></span>
+      <span class="row-stats">${stats}</span></span></summary>
+      <div class="breakdown">${escapeHTML(call.name)} · ${number(call.usage?.cached_input_tokens)} cached input tokens${call.sharedUsage ? ' · model usage shared by calls from one response' : ''}</div><p class="model-delivery-note">${delivery.explanation}</p>${commands}</details></article>`;
+  }).join('');
+  return `${renderOverview({timing, agentCount, subagentCount, prompt})}<div id="trajectory-blueprint"></div><p class="summary">${date ? escapeHTML(String(date).slice(0, 10)) + ' · ' : ''}${calls.length} tool calls · ${rows.length} entries</p><p class="source">${escapeHTML(filename)}</p>
+    <section class="timeline" aria-labelledby="timeline-heading"><h2 id="timeline-heading">Command timeline</h2>
+    <p>Entries appear in rollout order. Select a chart mark to open its details. A dash indicates a metric absent from the log.</p>
+    ${scatter}<div class="timeline-scroll" tabindex="0" role="region" aria-label="Command charts">${plotHTML}</div>
+    <div class="chart-legend"><h3>Call type by color</h3><ul class="kind-legend" aria-label="Call kinds">${legend}</ul></div></section>${renderElapsed(timing, calls)}${renderExitOne(rows)}${renderHotspots(rows)}${articles}`;
+}
+
+const initialTiming = parseTrajectory("{\"type\":\"session_meta\",\"timestamp\":\"2026-12-02T08:34:10.749Z\",\"payload\":{\"timestamp\":\"2026-12-02T08:33:09.892Z\"}}\n{\"type\":\"event_msg\",\"timestamp\":\"2026-12-02T08:34:10.749Z\",\"payload\":{\"type\":\"task_started\"}}\n{\"type\":\"response_item\",\"timestamp\":\"2026-12-02T08:34:11.070Z\",\"payload\":{\"type\":\"message\",\"role\":\"developer\"}}\n{\"type\":\"response_item\",\"timestamp\":\"2026-12-02T08:34:11.071Z\",\"payload\":{\"type\":\"message\",\"role\":\"developer\"}}\n{\"type\":\"response_item\",\"timestamp\":\"2026-12-02T08:34:11.071Z\",\"payload\":{\"type\":\"message\",\"role\":\"developer\"}}\n{\"type\":\"response_item\",\"timestamp\":\"2026-12-02T08:34:11.071Z\",\"payload\":{\"type\":\"message\",\"role\":\"developer\"}}\n{\"type\":\"response_item\",\"timestamp\":\"2026-12-02T08:34:11.071Z\",\"payload\":{\"type\":\"message\",\"role\":\"user\"}}\n{\"type\":\"response_item\",\"timestamp\":\"2026-12-02T08:34:11.079Z\",\"payload\":{\"type\":\"message\",\"role\":\"user\"}}\n{\"type\":\"response_item\",\"timestamp\":\"2026-12-02T08:34:13.059Z\",\"payload\":{\"type\":\"message\",\"role\":\"assistant\",\"phase\":\"commentary\"}}\n{\"type\":\"response_item\",\"timestamp\":\"2026-12-02T08:34:14.162Z\",\"payload\":{\"type\":\"custom_tool_call\",\"call_id\":\"call_b76738e7b54d4f67a660a41175e0edb0\",\"name\":\"exec\"}}\n{\"type\":\"response_item\",\"timestamp\":\"2026-12-02T08:34:15.511Z\",\"payload\":{\"type\":\"custom_tool_call_output\",\"output\":\"recorded\",\"call_id\":\"call_b76738e7b54d4f67a660a41175e0edb0\"}}\n{\"type\":\"response_item\",\"timestamp\":\"2026-12-02T08:34:18.725Z\",\"payload\":{\"type\":\"custom_tool_call\",\"call_id\":\"call_ff8c08fa994a4cf788f0775233df2740\",\"name\":\"exec\"}}\n{\"type\":\"response_item\",\"timestamp\":\"2026-12-02T08:34:18.813Z\",\"payload\":{\"type\":\"custom_tool_call_output\",\"output\":\"recorded\",\"call_id\":\"call_ff8c08fa994a4cf788f0775233df2740\"}}\n{\"type\":\"response_item\",\"timestamp\":\"2026-12-02T08:34:22.089Z\",\"payload\":{\"type\":\"custom_tool_call\",\"call_id\":\"call_cb0d04a8fb1347e88077e94e5bf537ac\",\"name\":\"exec\"}}\n{\"type\":\"response_item\",\"timestamp\":\"2026-12-02T08:34:22.154Z\",\"payload\":{\"type\":\"custom_tool_call_output\",\"output\":\"recorded\",\"call_id\":\"call_cb0d04a8fb1347e88077e94e5bf537ac\"}}\n{\"type\":\"response_item\",\"timestamp\":\"2026-12-02T08:34:25.134Z\",\"payload\":{\"type\":\"custom_tool_call\",\"call_id\":\"call_df22c7f2d38748c0a6e4c04a21b927ed\",\"name\":\"exec\"}}\n{\"type\":\"response_item\",\"timestamp\":\"2026-12-02T08:34:25.204Z\",\"payload\":{\"type\":\"custom_tool_call_output\",\"output\":\"recorded\",\"call_id\":\"call_df22c7f2d38748c0a6e4c04a21b927ed\"}}\n{\"type\":\"response_item\",\"timestamp\":\"2026-12-02T08:34:28.645Z\",\"payload\":{\"type\":\"custom_tool_call\",\"call_id\":\"call_bdf460fbf9904f36a3f0ab6b809cd4ca\",\"name\":\"exec\"}}\n{\"type\":\"response_item\",\"timestamp\":\"2026-12-02T08:34:28.717Z\",\"payload\":{\"type\":\"custom_tool_call_output\",\"output\":\"recorded\",\"call_id\":\"call_bdf460fbf9904f36a3f0ab6b809cd4ca\"}}\n{\"type\":\"response_item\",\"timestamp\":\"2026-12-02T08:34:31.982Z\",\"payload\":{\"type\":\"custom_tool_call\",\"call_id\":\"call_1e0afe8c3f3044f9a6e9acafef72a0b0\",\"name\":\"exec\"}}\n{\"type\":\"response_item\",\"timestamp\":\"2026-12-02T08:34:32.053Z\",\"payload\":{\"type\":\"custom_tool_call_output\",\"output\":\"recorded\",\"call_id\":\"call_1e0afe8c3f3044f9a6e9acafef72a0b0\"}}\n{\"type\":\"response_item\",\"timestamp\":\"2026-12-02T08:34:33.688Z\",\"payload\":{\"type\":\"reasoning\"}}\n{\"type\":\"response_item\",\"timestamp\":\"2026-12-02T08:34:36.132Z\",\"payload\":{\"type\":\"custom_tool_call\",\"call_id\":\"call_1ec04a587fac42389528e70c9f2c72f3\",\"name\":\"exec\"}}\n{\"type\":\"response_item\",\"timestamp\":\"2026-12-02T08:34:36.530Z\",\"payload\":{\"type\":\"custom_tool_call_output\",\"output\":\"recorded\",\"call_id\":\"call_1ec04a587fac42389528e70c9f2c72f3\"}}\n{\"type\":\"response_item\",\"timestamp\":\"2026-12-02T08:34:41.012Z\",\"payload\":{\"type\":\"reasoning\"}}\n{\"type\":\"response_item\",\"timestamp\":\"2026-12-02T08:34:41.979Z\",\"payload\":{\"type\":\"message\",\"role\":\"assistant\",\"phase\":\"commentary\"}}\n{\"type\":\"response_item\",\"timestamp\":\"2026-12-02T08:34:43.049Z\",\"payload\":{\"type\":\"custom_tool_call\",\"call_id\":\"call_4ee8b9c2287e435cbeabfda6ad5e8db9\",\"name\":\"exec\"}}\n{\"type\":\"response_item\",\"timestamp\":\"2026-12-02T08:34:43.134Z\",\"payload\":{\"type\":\"custom_tool_call_output\",\"output\":\"recorded\",\"call_id\":\"call_4ee8b9c2287e435cbeabfda6ad5e8db9\"}}\n{\"type\":\"response_item\",\"timestamp\":\"2026-12-02T08:34:45.878Z\",\"payload\":{\"type\":\"reasoning\"}}\n{\"type\":\"response_item\",\"timestamp\":\"2026-12-02T08:35:18.846Z\",\"payload\":{\"type\":\"custom_tool_call\",\"call_id\":\"call_272f9e7ac27c43f291cce20e8b0e6dc2\",\"name\":\"exec\"}}\n{\"type\":\"response_item\",\"timestamp\":\"2026-12-02T08:35:19.312Z\",\"payload\":{\"type\":\"custom_tool_call_output\",\"output\":\"recorded\",\"call_id\":\"call_272f9e7ac27c43f291cce20e8b0e6dc2\"}}\n{\"type\":\"response_item\",\"timestamp\":\"2026-12-02T08:35:26.549Z\",\"payload\":{\"type\":\"message\",\"role\":\"assistant\",\"phase\":\"final_answer\"}}\n{\"type\":\"event_msg\",\"timestamp\":\"2026-12-02T08:35:26.572Z\",\"payload\":{\"type\":\"task_complete\",\"duration_ms\":75859}}");
+initialTiming.prompt = "In this repository, extract the dependency graph between functions, and give me cyclic function calls";
+const initialRows = [];
+const metricNumber = (text) => Number(text.replace(/[^\d.]/g, ''));
+initialTiming.calls.forEach((call, index) => {
+  const article = document.getElementById(`call-${index + 1}`);
+  call.kind = article.className.replace('kind-', '');
+  const delivery = modelDelivery(call);
+  article.querySelector('.row-stats').insertAdjacentHTML('beforeend',
+    `<span><strong class="row-value">${delivery.label}</strong><span class="row-label">Result to model</span></span>`);
+  article.querySelector('.breakdown').insertAdjacentHTML('afterend',
+    `<p class="model-delivery-note">${delivery.explanation}</p>`);
+  const [, input, output] = article.querySelectorAll('.row-value');
+  call.usage = {input_tokens: metricNumber(input.textContent), output_tokens: metricNumber(output.textContent)};
+  const rows = Array.from(article.querySelectorAll('.command'), (element) => {
+    const [runtime, tokens] = element.querySelectorAll('.metrics strong');
+    return {
+      call,
+      id: Number(element.id.slice(8)),
+      command: element.querySelector('code').textContent,
+      runtime: metricNumber(runtime.textContent),
+      tokens: metricNumber(tokens.textContent),
+      exit: metricNumber(element.querySelector('.exit').textContent),
+    };
+  });
+  initialRows.push(...rows);
+  call.commands = rows.map((row) => row.command);
+  call.metrics = {commands: rows.map((row) => ({seconds: row.runtime / 1000, exit: row.exit}))};
+});
+document.getElementById('initial-overview').innerHTML = renderOverview(initialTiming);
+document.getElementById('initial-elapsed').innerHTML = renderElapsed(initialTiming.timing, initialTiming.calls, 216000);
+document.getElementById('initial-exit-one').innerHTML = renderExitOne(initialRows);
+document.getElementById('initial-hotspots').innerHTML = renderHotspots(initialRows);
+blueprintCurrent = blueprintData(initialTiming, document.querySelector('.source').textContent);
+refreshBlueprint();
+
+const picker = document.getElementById('trajectory-file');
+const pickerStatus = document.getElementById('trajectory-status');
+let selection = 0;
+async function loadTrajectory(file) {
+  if (!file) return;
+  const current = ++selection;
+  pickerStatus.textContent = 'Reading trajectory…';
+  try {
+    const text = await file.text();
+    if (current !== selection) return;
+    const trajectory = parseTrajectory(text);
+    const markup = renderTrajectory(trajectory, file.name);
+    document.getElementById('trajectory-view').innerHTML = markup;
+    blueprintCurrent = blueprintData(trajectory, file.name);
+    refreshBlueprint();
+    if (window.location.hash) history.replaceState(null, '', window.location.href.split('#')[0]);
+    pickerStatus.textContent = `Loaded ${trajectory.calls.length} tool calls.`;
+  } catch (error) {
+    if (current === selection) pickerStatus.textContent = `Could not load trajectory. ${error.message}`;
+  } finally {
+    if (current === selection) picker.value = '';
+  }
+}
+
+picker.addEventListener('change', () => loadTrajectory(picker.files[0]));
+
+if (typeof window.showOpenFilePicker === 'function' && typeof window.showDirectoryPicker === 'function') {
+  const openButton = document.getElementById('open-trajectory');
+  const folderButton = document.getElementById('choose-trajectory-folder');
+  const folderStatus = document.getElementById('trajectory-folder');
+  const fallbackLabel = document.querySelector('label[for="trajectory-file"]');
+  const pickerId = 'codex-trajectories';
+  let folder;
+  picker.hidden = fallbackLabel.hidden = true;
+  openButton.hidden = folderButton.hidden = false;
+
+  function folderStorage(mode, handle) {
+    return new Promise((resolve, reject) => {
+      const connection = indexedDB.open('agent-activity-viewer', 1);
+      connection.onupgradeneeded = () => connection.result.createObjectStore('settings');
+      connection.onerror = () => reject(connection.error);
+      connection.onsuccess = () => {
+        const db = connection.result;
+        const transaction = db.transaction('settings', mode);
+        const settings = transaction.objectStore('settings');
+        const request = mode === 'readwrite' ? settings.put(handle, 'trajectory-folder') : settings.get('trajectory-folder');
+        transaction.oncomplete = () => { db.close(); resolve(request.result); };
+        transaction.onabort = () => { db.close(); reject(transaction.error); };
+      };
+    });
+  }
+
+  const showFolder = () => {
+    folderStatus.textContent = folder ? `Start folder: ${folder.name}` : '';
+  };
+  folderStorage('readonly').then((savedFolder) => {
+    folder ??= savedFolder;
+    showFolder();
+  }).catch(() => { /* An in-memory folder still works when storage is disabled. */ });
+
+  folderButton.addEventListener('click', async () => {
+    try {
+      folder = await window.showDirectoryPicker({id: pickerId, mode: 'read', ...(folder && {startIn: folder})});
+      showFolder();
+      try {
+        await folderStorage('readwrite', folder);
+      } catch {
+        folderStatus.textContent += ' (this tab only)';
+      }
+    } catch (error) {
+      if (error.name !== 'AbortError') folderStatus.textContent = 'Could not set the trajectory folder.';
+    }
+  });
+
+  openButton.addEventListener('click', async () => {
+    try {
+      const [handle] = await window.showOpenFilePicker({
+        id: pickerId,
+        ...(folder && {startIn: folder}),
+        types: [{description: 'Codex trajectory', accept: {'application/x-ndjson': ['.jsonl']}}],
+      });
+      if (handle) await loadTrajectory(await handle.getFile());
+    } catch (error) {
+      if (error.name === 'AbortError') return;
+      picker.hidden = fallbackLabel.hidden = false;
+      pickerStatus.textContent = 'Use the standard file picker to open a trajectory.';
+    }
+  });
+}
+</script>
+</body>
+</html>
