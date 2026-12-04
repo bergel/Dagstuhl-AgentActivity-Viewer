@@ -148,24 +148,68 @@ details:not([open]) .call-head { padding-bottom: 1rem; }
 .blueprint-legend { padding: .6rem 0 0; list-style: none; margin-bottom: 0; border-top: 1px solid #35425e; }
 .blueprint-key { display: inline-block; width: .75rem; height: .75rem; border-radius: .15rem; vertical-align: -.05rem; margin-right: .3rem; }
 .model-delivery-note { color: #b7c3df; font-size: .875rem; margin: 0; padding: 0 1.25rem 1rem; }
+
+.trajectory-files { background: #192134; border: 1px solid #35425e; border-radius: 14px; padding: 1rem 1.25rem; margin-bottom: 1rem; }
+.trajectory-files p { margin: .35rem 0 .6rem; color: #b7c3df; font-size: .9rem; }
+.trajectory-files ul { list-style: none; margin: .35rem 0 0; padding: 0; }
+.trajectory-files li + li { margin-top: .35rem; }
+.trajectory-files li > ul { margin-inline-start: .5rem; border-inline-start: 1px solid #53617e; padding-inline-start: .65rem; }
+.trajectory-tab { appearance: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .65rem; width: 100%; text-align: start; background: #121b2c; border: 1px solid #35425e; border-radius: 6px; padding: .5rem .65rem; cursor: pointer; color: #eef2ff; font: inherit; overflow-wrap: anywhere; }
+.trajectory-tab[aria-pressed="true"] { border-color: #b6f2dd; background: #263650; }
+.trajectory-tab span { font-size: .875rem; color: #b7c3df; }
+.trajectory-tab .trajectory-filename { flex-basis: 100%; }
+
+.agent-lifecycle { background: #192134; border: 1px solid #35425e; border-radius: 14px; padding: 1rem 1.25rem; margin-bottom: 1rem; }
+.agent-lifecycle > p { color: #b7c3df; font-size: .9rem; margin: .4rem 0 .85rem; }
+.agent-lifecycle ol { list-style: none; padding: 0; margin: 0; }
+.agent-lifecycle ol > li { padding: .5rem 0; }
+.agent-lifecycle ol > li + li { border-top: 1px solid #35425e; }
+.lifecycle-label { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem .75rem; margin-bottom: .35rem; }
+.lifecycle-label > span { color: #b7c3df; font-size: .85rem; font-variant-numeric: tabular-nums; }
+.lifecycle-agent { width: auto; padding: .15rem .4rem; }
+.lifecycle-track { position: relative; height: 1.25rem; border-radius: 4px; background: #101523; overflow: hidden; }
+.lifecycle-track span { position: absolute; }
+.lifecycle-wall { background: #677496; inset-block: 0; }
+.lifecycle-task { background: #b6a9ff; inset-block: 3px; }
+.lifecycle-tool { background: #b6f2dd; inset-block: 7px 3px; }
+.plot.runtime .bar-value { font-size: .75rem; white-space: nowrap; }
+
+.active-agents { background: #192134; border: 1px solid #35425e; border-radius: 14px; padding: 1rem 1.25rem; margin-bottom: 1rem; }
+.active-agents ul { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; padding: 0; margin: .55rem 0 0; }
+.active-agents li { display: flex; flex-direction: column; gap: .15rem; align-items: flex-start; font-weight: 650; border: 1px solid #35425e; border-radius: 8px; padding: .45rem .65rem; }
+.active-agents li span { color: #b7c3df; font-size: .85rem; font-weight: 400; }
+.active-agent-button { color: #b6f2dd; background: transparent; padding: 0; border: 0; font: inherit; text-decoration: underline; cursor: pointer; }
+.active-agent-button[aria-pressed="true"] { color: #eef2ff; }
+
+.rollout-entry, .rollout-source { display: flex; align-items: center; gap: .55rem; }
+.rollout-source { flex-wrap: wrap; }
+.remove-rollout { flex: 0 0 auto; border: 1px solid #53617e; border-radius: 6px; padding: .3rem .6rem; color: #eef2ff; background: #25314c; font: inherit; font-size: .875rem; cursor: pointer; }
+.trajectory-picker button:disabled { opacity: .5; cursor: default; }
+.empty-rollouts { color: #b7c3df; }
+
+.command-diagnostic { grid-column: 1 / -1; min-width: 0; }
+.command-diagnostic h3 { color: #ffd1a0; margin: 0 0 .35rem; font-size: .9rem; }
+.command-diagnostic pre { max-height: 12rem; overflow: auto; border-left: 2px solid #b87e53; }
 </style>
 </head>
 <body>
 <main>
 <h1>Agent activity</h1>
 <div class="trajectory-picker">
-  <label for="trajectory-file">Open a trajectory (.jsonl)</label>
-  <input id="trajectory-file" type="file" accept=".jsonl,application/jsonl,application/x-ndjson">
-  <button type="button" id="open-trajectory" hidden>Open a trajectory (.jsonl)</button>
+  <label for="trajectory-file">Open rollouts (.jsonl)</label>
+  <input id="trajectory-file" type="file" multiple accept=".jsonl,application/jsonl,application/x-ndjson">
+  <button type="button" id="open-trajectory" hidden>Open rollouts (.jsonl)</button>
   <button type="button" id="choose-trajectory-folder" hidden>Set trajectory folder</button>
+  <button type="button" id="remove-all-rollouts">Remove all rollouts</button>
   <span id="trajectory-folder" role="status"></span>
   <span id="trajectory-status" role="status"></span>
 </div>
+<div id="trajectory-files"></div>
 <div id="trajectory-view">
 <div id="initial-overview"></div>
 <div id="trajectory-blueprint"></div>
 <p class="summary">December 2, 2026 · 9 tool calls · 10 shell commands</p>
-<p class="source">rollout-2026-12-02T09-33-09-01a235e2-dce6-7c52-8fbb-d540d06c6e87.jsonl</p>
+<div class="rollout-source"><p class="source">rollout-2026-12-02T09-33-09-01a235e2-dce6-7c52-8fbb-d540d06c6e87.jsonl</p><button type="button" class="remove-rollout" data-remove-initial aria-label="Remove preloaded rollout">Remove</button></div>
 <section class="timeline" aria-labelledby="timeline-heading">
   <h2 id="timeline-heading">Command timeline</h2>
   <p>Commands run from left to right in rollout order. Commands 1 and 2 ran in parallel. Select a bar or command number to see the shell command.</p>
@@ -174,13 +218,13 @@ details:not([open]) .call-head { padding-bottom: 1rem; }
   <div class="scatter-y-label">Tool output tokens</div>
   <div class="scatter-grid">
     <div class="scatter-y-ticks" aria-hidden="true"><span>6,000</span><span>3,000</span><span>0</span></div>
-    <div class="scatter-area"><a href="#command-1" class="scatter-point kind-discovery" style="--x:14.3333%;--y:4.1000%" aria-label="Command 1 · 43 ms · 246 tool output tokens · Repository discovery" title="Command 1 · 43 ms · 246 tool output tokens · Repository discovery"></a><a href="#command-2" class="scatter-point kind-discovery" style="--x:0.0000%;--y:1.4500%" aria-label="Command 2 · 0 ms · 87 tool output tokens · Repository discovery" title="Command 2 · 0 ms · 87 tool output tokens · Repository discovery"></a><a href="#command-3" class="scatter-point kind-discovery" style="--x:0.0000%;--y:43.1333%" aria-label="Command 3 · 0 ms · 2,588 tool output tokens · Repository discovery" title="Command 3 · 0 ms · 2,588 tool output tokens · Repository discovery"></a><a href="#command-4" class="scatter-point kind-inspection" style="--x:0.0000%;--y:34.2333%" aria-label="Command 4 · 0 ms · 2,054 tool output tokens · Source inspection" title="Command 4 · 0 ms · 2,054 tool output tokens · Source inspection"></a><a href="#command-5" class="scatter-point kind-inspection" style="--x:0.0000%;--y:28.6667%" aria-label="Command 5 · 0 ms · 1,720 tool output tokens · Source inspection" title="Command 5 · 0 ms · 1,720 tool output tokens · Source inspection"></a><a href="#command-6" class="scatter-point kind-inspection" style="--x:0.0000%;--y:44.1333%" aria-label="Command 6 · 0 ms · 2,648 tool output tokens · Source inspection" title="Command 6 · 0 ms · 2,648 tool output tokens · Source inspection"></a><a href="#command-7" class="scatter-point kind-inspection" style="--x:0.0000%;--y:91.3000%" aria-label="Command 7 · 0 ms · 5,478 tool output tokens · Source inspection" title="Command 7 · 0 ms · 5,478 tool output tokens · Source inspection"></a><a href="#command-8" class="scatter-point kind-inspection" style="--x:76.6667%;--y:45.0333%" aria-label="Command 8 · 230 ms · 2,702 tool output tokens · Source inspection" title="Command 8 · 230 ms · 2,702 tool output tokens · Source inspection"></a><a href="#command-9" class="scatter-point kind-inspection" style="--x:0.0000%;--y:16.0167%" aria-label="Command 9 · 0 ms · 961 tool output tokens · Source inspection" title="Command 9 · 0 ms · 961 tool output tokens · Source inspection"></a><a href="#command-10" class="scatter-point kind-artifact" style="--x:94.6667%;--y:0.3167%" aria-label="Command 10 · 284 ms · 19 tool output tokens · Graph generation and validation" title="Command 10 · 284 ms · 19 tool output tokens · Graph generation and validation"></a></div>
-    <div class="scatter-x-ticks" aria-hidden="true"><span>0</span><span>150</span><span>300</span></div>
-    <div class="scatter-x-label">Runtime (ms)</div>
+    <div class="scatter-area"><a href="#command-1" class="scatter-point kind-discovery" style="--x:14.3333%;--y:4.1000%" aria-label="Command 1 · 0m 0.043s · 246 tool output tokens · Repository discovery" title="Command 1 · 0m 0.043s · 246 tool output tokens · Repository discovery"></a><a href="#command-2" class="scatter-point kind-discovery" style="--x:0.0000%;--y:1.4500%" aria-label="Command 2 · 0m 0s · 87 tool output tokens · Repository discovery" title="Command 2 · 0m 0s · 87 tool output tokens · Repository discovery"></a><a href="#command-3" class="scatter-point kind-discovery" style="--x:0.0000%;--y:43.1333%" aria-label="Command 3 · 0m 0s · 2,588 tool output tokens · Repository discovery" title="Command 3 · 0m 0s · 2,588 tool output tokens · Repository discovery"></a><a href="#command-4" class="scatter-point kind-inspection" style="--x:0.0000%;--y:34.2333%" aria-label="Command 4 · 0m 0s · 2,054 tool output tokens · Source inspection" title="Command 4 · 0m 0s · 2,054 tool output tokens · Source inspection"></a><a href="#command-5" class="scatter-point kind-inspection" style="--x:0.0000%;--y:28.6667%" aria-label="Command 5 · 0m 0s · 1,720 tool output tokens · Source inspection" title="Command 5 · 0m 0s · 1,720 tool output tokens · Source inspection"></a><a href="#command-6" class="scatter-point kind-inspection" style="--x:0.0000%;--y:44.1333%" aria-label="Command 6 · 0m 0s · 2,648 tool output tokens · Source inspection" title="Command 6 · 0m 0s · 2,648 tool output tokens · Source inspection"></a><a href="#command-7" class="scatter-point kind-inspection" style="--x:0.0000%;--y:91.3000%" aria-label="Command 7 · 0m 0s · 5,478 tool output tokens · Source inspection" title="Command 7 · 0m 0s · 5,478 tool output tokens · Source inspection"></a><a href="#command-8" class="scatter-point kind-inspection" style="--x:76.6667%;--y:45.0333%" aria-label="Command 8 · 0m 0.23s · 2,702 tool output tokens · Source inspection" title="Command 8 · 0m 0.23s · 2,702 tool output tokens · Source inspection"></a><a href="#command-9" class="scatter-point kind-inspection" style="--x:0.0000%;--y:16.0167%" aria-label="Command 9 · 0m 0s · 961 tool output tokens · Source inspection" title="Command 9 · 0m 0s · 961 tool output tokens · Source inspection"></a><a href="#command-10" class="scatter-point kind-artifact" style="--x:94.6667%;--y:0.3167%" aria-label="Command 10 · 0m 0.284s · 19 tool output tokens · Graph generation and validation" title="Command 10 · 0m 0.284s · 19 tool output tokens · Graph generation and validation"></a></div>
+    <div class="scatter-x-ticks" aria-hidden="true"><span>0m 0s</span><span>0m 0.15s</span><span>0m 0.3s</span></div>
+    <div class="scatter-x-label">Runtime</div>
   </div>
 </figure>
   <div class="timeline-scroll" tabindex="0" role="region" aria-label="Command charts">
-    <div class="plot runtime"><h3>Runtime (ms)</h3><ol><li class="kind-discovery"><a href="#command-1" aria-label="Command 1, 43 milliseconds · Repository discovery"><span class="bar-value" aria-hidden="true">43</span><span class="bar" style="--height: 0.14333" aria-hidden="true"></span><span class="command-number" aria-hidden="true">1</span></a></li><li class="kind-discovery"><a href="#command-2" aria-label="Command 2, 0 milliseconds · Repository discovery"><span class="bar-value" aria-hidden="true">0</span><span class="bar" style="--height: 0.00000" aria-hidden="true"></span><span class="command-number" aria-hidden="true">2</span></a></li><li class="kind-discovery"><a href="#command-3" aria-label="Command 3, 0 milliseconds · Repository discovery"><span class="bar-value" aria-hidden="true">0</span><span class="bar" style="--height: 0.00000" aria-hidden="true"></span><span class="command-number" aria-hidden="true">3</span></a></li><li class="kind-inspection"><a href="#command-4" aria-label="Command 4, 0 milliseconds · Source inspection"><span class="bar-value" aria-hidden="true">0</span><span class="bar" style="--height: 0.00000" aria-hidden="true"></span><span class="command-number" aria-hidden="true">4</span></a></li><li class="kind-inspection"><a href="#command-5" aria-label="Command 5, 0 milliseconds · Source inspection"><span class="bar-value" aria-hidden="true">0</span><span class="bar" style="--height: 0.00000" aria-hidden="true"></span><span class="command-number" aria-hidden="true">5</span></a></li><li class="kind-inspection"><a href="#command-6" aria-label="Command 6, 0 milliseconds · Source inspection"><span class="bar-value" aria-hidden="true">0</span><span class="bar" style="--height: 0.00000" aria-hidden="true"></span><span class="command-number" aria-hidden="true">6</span></a></li><li class="kind-inspection"><a href="#command-7" aria-label="Command 7, 0 milliseconds · Source inspection"><span class="bar-value" aria-hidden="true">0</span><span class="bar" style="--height: 0.00000" aria-hidden="true"></span><span class="command-number" aria-hidden="true">7</span></a></li><li class="kind-inspection"><a href="#command-8" aria-label="Command 8, 230 milliseconds · Source inspection"><span class="bar-value" aria-hidden="true">230</span><span class="bar" style="--height: 0.76667" aria-hidden="true"></span><span class="command-number" aria-hidden="true">8</span></a></li><li class="kind-inspection"><a href="#command-9" aria-label="Command 9, 0 milliseconds · Source inspection"><span class="bar-value" aria-hidden="true">0</span><span class="bar" style="--height: 0.00000" aria-hidden="true"></span><span class="command-number" aria-hidden="true">9</span></a></li><li class="kind-artifact"><a href="#command-10" aria-label="Command 10, 284 milliseconds · Graph generation and validation"><span class="bar-value" aria-hidden="true">284</span><span class="bar" style="--height: 0.94667" aria-hidden="true"></span><span class="command-number" aria-hidden="true">10</span></a></li></ol></div>
+    <div class="plot runtime"><h3>Runtime</h3><ol><li class="kind-discovery"><a href="#command-1" aria-label="Command 1, 0m 0.043s · Repository discovery"><span class="bar-value" aria-hidden="true">0m 0.043s</span><span class="bar" style="--height: 0.14333" aria-hidden="true"></span><span class="command-number" aria-hidden="true">1</span></a></li><li class="kind-discovery"><a href="#command-2" aria-label="Command 2, 0m 0s · Repository discovery"><span class="bar-value" aria-hidden="true">0m 0s</span><span class="bar" style="--height: 0.00000" aria-hidden="true"></span><span class="command-number" aria-hidden="true">2</span></a></li><li class="kind-discovery"><a href="#command-3" aria-label="Command 3, 0m 0s · Repository discovery"><span class="bar-value" aria-hidden="true">0m 0s</span><span class="bar" style="--height: 0.00000" aria-hidden="true"></span><span class="command-number" aria-hidden="true">3</span></a></li><li class="kind-inspection"><a href="#command-4" aria-label="Command 4, 0m 0s · Source inspection"><span class="bar-value" aria-hidden="true">0m 0s</span><span class="bar" style="--height: 0.00000" aria-hidden="true"></span><span class="command-number" aria-hidden="true">4</span></a></li><li class="kind-inspection"><a href="#command-5" aria-label="Command 5, 0m 0s · Source inspection"><span class="bar-value" aria-hidden="true">0m 0s</span><span class="bar" style="--height: 0.00000" aria-hidden="true"></span><span class="command-number" aria-hidden="true">5</span></a></li><li class="kind-inspection"><a href="#command-6" aria-label="Command 6, 0m 0s · Source inspection"><span class="bar-value" aria-hidden="true">0m 0s</span><span class="bar" style="--height: 0.00000" aria-hidden="true"></span><span class="command-number" aria-hidden="true">6</span></a></li><li class="kind-inspection"><a href="#command-7" aria-label="Command 7, 0m 0s · Source inspection"><span class="bar-value" aria-hidden="true">0m 0s</span><span class="bar" style="--height: 0.00000" aria-hidden="true"></span><span class="command-number" aria-hidden="true">7</span></a></li><li class="kind-inspection"><a href="#command-8" aria-label="Command 8, 0m 0.23s · Source inspection"><span class="bar-value" aria-hidden="true">0m 0.23s</span><span class="bar" style="--height: 0.76667" aria-hidden="true"></span><span class="command-number" aria-hidden="true">8</span></a></li><li class="kind-inspection"><a href="#command-9" aria-label="Command 9, 0m 0s · Source inspection"><span class="bar-value" aria-hidden="true">0m 0s</span><span class="bar" style="--height: 0.00000" aria-hidden="true"></span><span class="command-number" aria-hidden="true">9</span></a></li><li class="kind-artifact"><a href="#command-10" aria-label="Command 10, 0m 0.284s · Graph generation and validation"><span class="bar-value" aria-hidden="true">0m 0.284s</span><span class="bar" style="--height: 0.94667" aria-hidden="true"></span><span class="command-number" aria-hidden="true">10</span></a></li></ol></div>
     <div class="plot tokens"><h3>Tool output tokens</h3><ol><li class="kind-discovery"><a href="#command-1" aria-label="Command 1, 246 tokens · Repository discovery"><span class="bar-value" aria-hidden="true">246</span><span class="bar" style="--height: 0.04100" aria-hidden="true"></span><span class="command-number" aria-hidden="true">1</span></a></li><li class="kind-discovery"><a href="#command-2" aria-label="Command 2, 87 tokens · Repository discovery"><span class="bar-value" aria-hidden="true">87</span><span class="bar" style="--height: 0.01450" aria-hidden="true"></span><span class="command-number" aria-hidden="true">2</span></a></li><li class="kind-discovery"><a href="#command-3" aria-label="Command 3, 2,588 tokens · Repository discovery"><span class="bar-value" aria-hidden="true">2,588</span><span class="bar" style="--height: 0.43133" aria-hidden="true"></span><span class="command-number" aria-hidden="true">3</span></a></li><li class="kind-inspection"><a href="#command-4" aria-label="Command 4, 2,054 tokens · Source inspection"><span class="bar-value" aria-hidden="true">2,054</span><span class="bar" style="--height: 0.34233" aria-hidden="true"></span><span class="command-number" aria-hidden="true">4</span></a></li><li class="kind-inspection"><a href="#command-5" aria-label="Command 5, 1,720 tokens · Source inspection"><span class="bar-value" aria-hidden="true">1,720</span><span class="bar" style="--height: 0.28667" aria-hidden="true"></span><span class="command-number" aria-hidden="true">5</span></a></li><li class="kind-inspection"><a href="#command-6" aria-label="Command 6, 2,648 tokens · Source inspection"><span class="bar-value" aria-hidden="true">2,648</span><span class="bar" style="--height: 0.44133" aria-hidden="true"></span><span class="command-number" aria-hidden="true">6</span></a></li><li class="kind-inspection"><a href="#command-7" aria-label="Command 7, 5,478 tokens · Source inspection"><span class="bar-value" aria-hidden="true">5,478</span><span class="bar" style="--height: 0.91300" aria-hidden="true"></span><span class="command-number" aria-hidden="true">7</span></a></li><li class="kind-inspection"><a href="#command-8" aria-label="Command 8, 2,702 tokens · Source inspection"><span class="bar-value" aria-hidden="true">2,702</span><span class="bar" style="--height: 0.45033" aria-hidden="true"></span><span class="command-number" aria-hidden="true">8</span></a></li><li class="kind-inspection"><a href="#command-9" aria-label="Command 9, 961 tokens · Source inspection"><span class="bar-value" aria-hidden="true">961</span><span class="bar" style="--height: 0.16017" aria-hidden="true"></span><span class="command-number" aria-hidden="true">9</span></a></li><li class="kind-artifact"><a href="#command-10" aria-label="Command 10, 19 tokens · Graph generation and validation"><span class="bar-value" aria-hidden="true">19</span><span class="bar" style="--height: 0.00317" aria-hidden="true"></span><span class="command-number" aria-hidden="true">10</span></a></li></ol></div>
     <div class="plot context">
       <h3>Context window growth</h3>
@@ -210,7 +254,7 @@ details:not([open]) .call-head { padding-bottom: 1rem; }
 <article class="kind-discovery" id="call-1">
       <details>
         <summary class="call-summary"><span class="call-head">
-        <span><span class="call-title">Call 1 <span class="call-kind">Repository discovery</span></span><time datetime="2026-12-02T08:34:14.162Z">08:34:14.162 UTC</time></span><span class="row-stats"><span><strong class="row-value">0.2 s</strong><span class="row-label">Call wall time</span></span><span><strong class="row-value">17,356</strong><span class="row-label">Model input tokens</span></span><span><strong class="row-value">94</strong><span class="row-label">Model output tokens</span></span><span><strong class="row-value">All zero</strong><span class="row-label">Shell exits</span></span></span></span></summary>
+        <span><span class="call-title">Call 1 <span class="call-kind">Repository discovery</span></span><time datetime="2026-12-02T08:34:14.162Z">08:34:14.162 UTC</time></span><span class="row-stats"><span><strong class="row-value">0m 0.2s</strong><span class="row-label">Call wall time</span></span><span><strong class="row-value">17,356</strong><span class="row-label">Model input tokens</span></span><span><strong class="row-value">94</strong><span class="row-label">Model output tokens</span></span><span><strong class="row-value">All zero</strong><span class="row-label">Shell exits</span></span></span></span></summary>
         <div class="call-metrics">
         <span class="call-stats">
           <span><strong>17,450</strong><span>Model response tokens</span></span>
@@ -220,14 +264,14 @@ details:not([open]) .call-head { padding-bottom: 1rem; }
       <div class="command" id="command-1">
           <pre><code>rg --files -g &#x27;*.jl&#x27; -g &#x27;AGENTS.md&#x27; | head -80</code></pre>
           <div class="metrics">
-            <div><strong>43 ms</strong><span>Runtime</span></div>
+            <div><strong data-duration-ms="43">0m 0.043s</strong><span>Runtime</span></div>
             <div><strong>246</strong><span>Tool output tokens</span></div>
             <span class="exit success">Exit 0</span>
           </div>
         </div><div class="command" id="command-2">
           <pre><code>git status --short; which julia; ls -a</code></pre>
           <div class="metrics">
-            <div><strong>0 ms</strong><span>Runtime</span></div>
+            <div><strong data-duration-ms="0">0m 0s</strong><span>Runtime</span></div>
             <div><strong>87</strong><span>Tool output tokens</span></div>
             <span class="exit success">Exit 0</span>
           </div>
@@ -237,7 +281,7 @@ details:not([open]) .call-head { padding-bottom: 1rem; }
     </article><article class="kind-discovery" id="call-2">
       <details>
         <summary class="call-summary"><span class="call-head">
-        <span><span class="call-title">Call 2 <span class="call-kind">Repository discovery</span></span><time datetime="2026-12-02T08:34:18.725Z">08:34:18.725 UTC</time></span><span class="row-stats"><span><strong class="row-value">0.1 s</strong><span class="row-label">Call wall time</span></span><span><strong class="row-value">18,041</strong><span class="row-label">Model input tokens</span></span><span><strong class="row-value">71</strong><span class="row-label">Model output tokens</span></span><span><strong class="row-value is-nonzero">1 nonzero</strong><span class="row-label">Shell status</span></span></span></span></summary>
+        <span><span class="call-title">Call 2 <span class="call-kind">Repository discovery</span></span><time datetime="2026-12-02T08:34:18.725Z">08:34:18.725 UTC</time></span><span class="row-stats"><span><strong class="row-value">0m 0.1s</strong><span class="row-label">Call wall time</span></span><span><strong class="row-value">18,041</strong><span class="row-label">Model input tokens</span></span><span><strong class="row-value">71</strong><span class="row-label">Model output tokens</span></span><span><strong class="row-value is-nonzero">1 nonzero</strong><span class="row-label">Shell status</span></span></span></span></summary>
         <div class="call-metrics">
         <span class="call-stats">
           <span><strong>18,112</strong><span>Model response tokens</span></span>
@@ -249,17 +293,21 @@ details:not([open]) .call-head { padding-bottom: 1rem; }
 rg -n &#x27;^\s*(function|macro|module|struct|mutable struct|include\b)&#x27; src lsp.jl benchmark test docs/make.jl
 julia --version</code></pre>
           <div class="metrics">
-            <div><strong>0 ms</strong><span>Runtime</span></div>
+            <div><strong data-duration-ms="0">0m 0s</strong><span>Runtime</span></div>
             <div><strong>2,588</strong><span>Tool output tokens</span></div>
             <span class="exit failure">Exit 1</span>
           </div>
+          <div class="command-diagnostic"><h3>Error in captured output</h3><pre><code>Error: The Julia launcher failed to load a configuration file.
+
+Caused by:
+    Could not create lockfile: Operation not permitted (os error 1).</code></pre></div>
         </div>
     
       </details>
     </article><article class="kind-inspection" id="call-3">
       <details>
         <summary class="call-summary"><span class="call-head">
-        <span><span class="call-title">Call 3 <span class="call-kind">Source inspection</span></span><time datetime="2026-12-02T08:34:22.089Z">08:34:22.089 UTC</time></span><span class="row-stats"><span><strong class="row-value">0.1 s</strong><span class="row-label">Call wall time</span></span><span><strong class="row-value">21,116</strong><span class="row-label">Model input tokens</span></span><span><strong class="row-value">90</strong><span class="row-label">Model output tokens</span></span><span><strong class="row-value">Exit 0</strong><span class="row-label">Shell status</span></span></span></span></summary>
+        <span><span class="call-title">Call 3 <span class="call-kind">Source inspection</span></span><time datetime="2026-12-02T08:34:22.089Z">08:34:22.089 UTC</time></span><span class="row-stats"><span><strong class="row-value">0m 0.1s</strong><span class="row-label">Call wall time</span></span><span><strong class="row-value">21,116</strong><span class="row-label">Model input tokens</span></span><span><strong class="row-value">90</strong><span class="row-label">Model output tokens</span></span><span><strong class="row-value">Exit 0</strong><span class="row-label">Shell status</span></span></span></span></summary>
         <div class="call-metrics">
         <span class="call-stats">
           <span><strong>21,206</strong><span>Model response tokens</span></span>
@@ -270,7 +318,7 @@ julia --version</code></pre>
           <pre><code>ls -d ~/.julia/juliaup/*/bin/julia
 rg -n &#x27;^[[:space:]]*[^#].*\)\s*=|^\s*(@\w+ )?function|^\s*.*-&gt;&#x27; src lsp.jl benchmark test/common.jl</code></pre>
           <div class="metrics">
-            <div><strong>0 ms</strong><span>Runtime</span></div>
+            <div><strong data-duration-ms="0">0m 0s</strong><span>Runtime</span></div>
             <div><strong>2,054</strong><span>Tool output tokens</span></div>
             <span class="exit success">Exit 0</span>
           </div>
@@ -280,7 +328,7 @@ rg -n &#x27;^[[:space:]]*[^#].*\)\s*=|^\s*(@\w+ )?function|^\s*.*-&gt;&#x27; src
     </article><article class="kind-inspection" id="call-4">
       <details>
         <summary class="call-summary"><span class="call-head">
-        <span><span class="call-title">Call 4 <span class="call-kind">Source inspection</span></span><time datetime="2026-12-02T08:34:25.134Z">08:34:25.134 UTC</time></span><span class="row-stats"><span><strong class="row-value">0.1 s</strong><span class="row-label">Call wall time</span></span><span><strong class="row-value">23,763</strong><span class="row-label">Model input tokens</span></span><span><strong class="row-value">62</strong><span class="row-label">Model output tokens</span></span><span><strong class="row-value">Exit 0</strong><span class="row-label">Shell status</span></span></span></span></summary>
+        <span><span class="call-title">Call 4 <span class="call-kind">Source inspection</span></span><time datetime="2026-12-02T08:34:25.134Z">08:34:25.134 UTC</time></span><span class="row-stats"><span><strong class="row-value">0m 0.1s</strong><span class="row-label">Call wall time</span></span><span><strong class="row-value">23,763</strong><span class="row-label">Model input tokens</span></span><span><strong class="row-value">62</strong><span class="row-label">Model output tokens</span></span><span><strong class="row-value">Exit 0</strong><span class="row-label">Shell status</span></span></span></span></summary>
         <div class="call-metrics">
         <span class="call-stats">
           <span><strong>23,825</strong><span>Model response tokens</span></span>
@@ -293,7 +341,7 @@ ls /Applications
 rg -n &#x27;append!|remove_prefix_from_filename|should_be_excluded&#x27; src
 cat lsp.jl</code></pre>
           <div class="metrics">
-            <div><strong>0 ms</strong><span>Runtime</span></div>
+            <div><strong data-duration-ms="0">0m 0s</strong><span>Runtime</span></div>
             <div><strong>1,720</strong><span>Tool output tokens</span></div>
             <span class="exit success">Exit 0</span>
           </div>
@@ -303,7 +351,7 @@ cat lsp.jl</code></pre>
     </article><article class="kind-inspection" id="call-5">
       <details>
         <summary class="call-summary"><span class="call-head">
-        <span><span class="call-title">Call 5 <span class="call-kind">Source inspection</span></span><time datetime="2026-12-02T08:34:28.645Z">08:34:28.645 UTC</time></span><span class="row-stats"><span><strong class="row-value">0.1 s</strong><span class="row-label">Call wall time</span></span><span><strong class="row-value">25,787</strong><span class="row-label">Model input tokens</span></span><span><strong class="row-value">103</strong><span class="row-label">Model output tokens</span></span><span><strong class="row-value">Exit 0</strong><span class="row-label">Shell status</span></span></span></span></summary>
+        <span><span class="call-title">Call 5 <span class="call-kind">Source inspection</span></span><time datetime="2026-12-02T08:34:28.645Z">08:34:28.645 UTC</time></span><span class="row-stats"><span><strong class="row-value">0m 0.1s</strong><span class="row-label">Call wall time</span></span><span><strong class="row-value">25,787</strong><span class="row-label">Model input tokens</span></span><span><strong class="row-value">103</strong><span class="row-label">Model output tokens</span></span><span><strong class="row-value">Exit 0</strong><span class="row-label">Shell status</span></span></span></span></summary>
         <div class="call-metrics">
         <span class="call-stats">
           <span><strong>25,890</strong><span>Model response tokens</span></span>
@@ -316,7 +364,7 @@ rg -n &#x27;^(function|[A-Za-z_].*\(|end)|\b(run_lint|lint_text|generate_report|
 cat src/ReLint.jl src/rules/rules.jl test/common.jl
 cat benchmark/*.jl</code></pre>
           <div class="metrics">
-            <div><strong>0 ms</strong><span>Runtime</span></div>
+            <div><strong data-duration-ms="0">0m 0s</strong><span>Runtime</span></div>
             <div><strong>2,648</strong><span>Tool output tokens</span></div>
             <span class="exit success">Exit 0</span>
           </div>
@@ -326,7 +374,7 @@ cat benchmark/*.jl</code></pre>
     </article><article class="kind-inspection" id="call-6">
       <details>
         <summary class="call-summary"><span class="call-head">
-        <span><span class="call-title">Call 6 <span class="call-kind">Source inspection</span></span><time datetime="2026-12-02T08:34:31.982Z">08:34:31.982 UTC</time></span><span class="row-stats"><span><strong class="row-value">0.1 s</strong><span class="row-label">Call wall time</span></span><span><strong class="row-value">29,102</strong><span class="row-label">Model input tokens</span></span><span><strong class="row-value">115</strong><span class="row-label">Model output tokens</span></span><span><strong class="row-value">Exit 0</strong><span class="row-label">Shell status</span></span></span></span></summary>
+        <span><span class="call-title">Call 6 <span class="call-kind">Source inspection</span></span><time datetime="2026-12-02T08:34:31.982Z">08:34:31.982 UTC</time></span><span class="row-stats"><span><strong class="row-value">0m 0.1s</strong><span class="row-label">Call wall time</span></span><span><strong class="row-value">29,102</strong><span class="row-label">Model input tokens</span></span><span><strong class="row-value">115</strong><span class="row-label">Model output tokens</span></span><span><strong class="row-value">Exit 0</strong><span class="row-label">Shell status</span></span></span></span></summary>
         <div class="call-metrics">
         <span class="call-stats">
           <span><strong>29,217</strong><span>Model response tokens</span></span>
@@ -338,7 +386,7 @@ cat benchmark/*.jl</code></pre>
 sed -n &#x27;245,318p;335,399p;408,450p;490,645p;650,690p;695,755p;770,875p&#x27; src/interface.jl
 rg -n &#x27;^[[:space:]]*[^#].*\)\s*=|^\s*(@\w+ )?function&#x27; test/fixtures</code></pre>
           <div class="metrics">
-            <div><strong>0 ms</strong><span>Runtime</span></div>
+            <div><strong data-duration-ms="0">0m 0s</strong><span>Runtime</span></div>
             <div><strong>5,478</strong><span>Tool output tokens</span></div>
             <span class="exit success">Exit 0</span>
           </div>
@@ -348,7 +396,7 @@ rg -n &#x27;^[[:space:]]*[^#].*\)\s*=|^\s*(@\w+ )?function&#x27; test/fixtures</
     </article><article class="kind-inspection" id="call-7">
       <details>
         <summary class="call-summary"><span class="call-head">
-        <span><span class="call-title">Call 7 <span class="call-kind">Source inspection</span></span><time datetime="2026-12-02T08:34:36.132Z">08:34:36.132 UTC</time></span><span class="row-stats"><span><strong class="row-value">0.4 s</strong><span class="row-label">Call wall time</span></span><span><strong class="row-value">34,504</strong><span class="row-label">Model input tokens</span></span><span><strong class="row-value">148</strong><span class="row-label">Model output tokens</span></span><span><strong class="row-value">Exit 0</strong><span class="row-label">Shell status</span></span></span></span></summary>
+        <span><span class="call-title">Call 7 <span class="call-kind">Source inspection</span></span><time datetime="2026-12-02T08:34:36.132Z">08:34:36.132 UTC</time></span><span class="row-stats"><span><strong class="row-value">0m 0.4s</strong><span class="row-label">Call wall time</span></span><span><strong class="row-value">34,504</strong><span class="row-label">Model input tokens</span></span><span><strong class="row-value">148</strong><span class="row-label">Model output tokens</span></span><span><strong class="row-value">Exit 0</strong><span class="row-label">Shell status</span></span></span></span></summary>
         <div class="call-metrics">
         <span class="call-stats">
           <span><strong>34,652</strong><span>Model response tokens</span></span>
@@ -363,7 +411,7 @@ rg -n &#x27;is_fatal|relint_disabler|lint_text|register_|should_be_excluded&#x27
 rg -n &#x27;run_lint_on_dir\(p|run_lint_on_dir\(rootpath|run_lint\(filename&#x27; src/interface.jl
 cat test/fixtures/*.jl</code></pre>
           <div class="metrics">
-            <div><strong>230 ms</strong><span>Runtime</span></div>
+            <div><strong data-duration-ms="230">0m 0.23s</strong><span>Runtime</span></div>
             <div><strong>2,702</strong><span>Tool output tokens</span></div>
             <span class="exit success">Exit 0</span>
           </div>
@@ -373,7 +421,7 @@ cat test/fixtures/*.jl</code></pre>
     </article><article class="kind-inspection" id="call-8">
       <details>
         <summary class="call-summary"><span class="call-head">
-        <span><span class="call-title">Call 8 <span class="call-kind">Source inspection</span></span><time datetime="2026-12-02T08:34:43.049Z">08:34:43.049 UTC</time></span><span class="row-stats"><span><strong class="row-value">0.1 s</strong><span class="row-label">Call wall time</span></span><span><strong class="row-value">37,799</strong><span class="row-label">Model input tokens</span></span><span><strong class="row-value">187</strong><span class="row-label">Model output tokens</span></span><span><strong class="row-value is-nonzero">1 nonzero</strong><span class="row-label">Shell status</span></span></span></span></summary>
+        <span><span class="call-title">Call 8 <span class="call-kind">Source inspection</span></span><time datetime="2026-12-02T08:34:43.049Z">08:34:43.049 UTC</time></span><span class="row-stats"><span><strong class="row-value">0m 0.1s</strong><span class="row-label">Call wall time</span></span><span><strong class="row-value">37,799</strong><span class="row-label">Model input tokens</span></span><span><strong class="row-value">187</strong><span class="row-label">Model output tokens</span></span><span><strong class="row-value is-nonzero">1 nonzero</strong><span class="row-label">Shell status</span></span></span></span></summary>
         <div class="call-metrics">
         <span class="call-stats">
           <span><strong>37,986</strong><span>Model response tokens</span></span>
@@ -386,17 +434,78 @@ rg -n &#x27;function|\brelint_disabler\b&#x27; src/rules
 git status --short -- call-graph.dot
 command -v dot</code></pre>
           <div class="metrics">
-            <div><strong>0 ms</strong><span>Runtime</span></div>
+            <div><strong data-duration-ms="0">0m 0s</strong><span>Runtime</span></div>
             <div><strong>961</strong><span>Tool output tokens</span></div>
             <span class="exit failure">Exit 1</span>
           </div>
+          <div class="command-diagnostic"><h3>Captured command output</h3><pre><code>292	    for (root, dirs, files) in walkdir(rootpath)
+   293	        for file in files
+   294	            filename = joinpath(root, file)
+   295	            endswith(filename, &quot;.jl&quot;) &amp;&amp;
+   296	                run_lint(filename;
+   297	                         result,
+   298	                         io,
+   299	                         io_violations,
+   300	                         io_recommendations,
+   301	                         formatter,
+   302	                         context)
+   303	        end
+   304	
+   305	        for dir in dirs
+   306	            p = joinpath(root, dir)
+   307	            !isnothing(match(r&quot;.*/\.git.*&quot;, p)) &amp;&amp; continue
+   308	            run_lint_on_dir(p;
+   309	                            result,
+   310	                            io,
+   311	                            io_violations,
+   312	                            io_recommendations,
+   313	                            formatter,
+   314	                            context)
+   342	                  context::LintContext=LintContext())
+   343	    # Return if `rootpath` is already linted.
+   344	    rootpath in result.linted_files &amp;&amp; return result
+   345	    # Lint as directory if `rootpath` is a directory.
+   346	    isdir(rootpath) &amp;&amp; return run_lint_on_dir(rootpath;
+   347	                                              result,
+   348	                                              io,
+   349	                                              io_violations,
+   350	                                              io_recommendations,
+   351	                                              formatter,
+   352	                                              context)
+   353	    # Don&#x27;t lint non-Julia files.
+   354	    endswith(rootpath, &quot;.jl&quot;) || return result
+src/rules/fatal.jl:251:FATAL_VIOLATIONS[&quot;return in anonymous function&quot;] = Rule(
+src/rules/fatal.jl:252:    &quot;return in anonymous function&quot;,
+src/rules/fatal.jl:253:    &quot;Anonymous function must not have `return` [Explanation](https://github.com/RelationalAI/RAIStyle#returning-from-a-closure).&quot;,
+src/rules/rules.jl:9:Type for the ReLint-specific rule disabler. See `relint_disabler`.
+src/rules/rules.jl:12:const relint_disabler = ReLintDisabler()
+src/rules/rules.jl:15:    relint_disabler([rule::Rule,] line::AbstractString)
+src/rules/rules.jl:23:relint_disabler(line::AbstractString) = is_disable_all_comment(strip(line))
+src/rules/rules.jl:24:function relint_disabler(rule::Rule, line::AbstractString)
+src/rules/rules.jl:35:function is_disable_rule_comment(str::AbstractString, rule::Rule)
+src/rules/recommendations.jl:18:RECOMMENDATIONS[&quot;@cfunction&quot;] = Rule(
+src/rules/recommendations.jl:19:    &quot;@cfunction&quot;,
+src/rules/recommendations.jl:20:    &quot;`@cfunction` should not be used.&quot;,
+src/rules/recommendations.jl:21:    @pattern @cfunction({_}...)
+src/rules/recommendations.jl:93:    Avoid return type annotations `function foo()::Type`. \
+src/rules/recommendations.jl:97:            function ({f}({args}...)::{ret_type}) {_}... end,
+src/rules/recommendations.jl:143:    Nested function may capture variables by reference, causing boxing and type \
+src/rules/recommendations.jl:147:            ({_}...) -&gt; {_},  # Anonymous function.
+src/rules/violations.jl:81:    &quot;`unsafe_*` function call&quot;,
+src/rules/violations.jl:89:VIOLATIONS[&quot;unsafe_ function&quot;] = Rule(
+src/rules/violations.jl:90:    &quot;unsafe_ function&quot;,
+src/rules/violations.jl:91:    &quot;An `unsafe_` function should be called only from an `unsafe_` function.&quot;,
+src/rules/violations.jl:96:            function ({_:::unsafe_funcall}) {_}... end
+src/rules/violations.jl:128:    &quot;`uv_` functions should be used with extreme caution.&quot;,
+src/rules/violations.jl:271:    &quot;Use `using Foo: Foo` or `using Foo: specific_function` instead of bare `using Foo`.&quot;,
+src/rules/violations.jl:337:    Use a maker function instead for better performance.&quot;&quot;&quot;,</code></pre></div>
         </div>
     
       </details>
     </article><article class="kind-artifact" id="call-9">
       <details>
         <summary class="call-summary"><span class="call-head">
-        <span><span class="call-title">Call 9 <span class="call-kind">Graph generation and validation</span></span><time datetime="2026-12-02T08:35:18.846Z">08:35:18.846 UTC</time></span><span class="row-stats"><span><strong class="row-value">0.5 s</strong><span class="row-label">Call wall time</span></span><span><strong class="row-value">39,125</strong><span class="row-label">Model input tokens</span></span><span><strong class="row-value">1,723</strong><span class="row-label">Model output tokens</span></span><span><strong class="row-value">Exit 0</strong><span class="row-label">Shell status</span></span></span></span></summary>
+        <span><span class="call-title">Call 9 <span class="call-kind">Graph generation and validation</span></span><time datetime="2026-12-02T08:35:18.846Z">08:35:18.846 UTC</time></span><span class="row-stats"><span><strong class="row-value">0m 0.5s</strong><span class="row-label">Call wall time</span></span><span><strong class="row-value">39,125</strong><span class="row-label">Model input tokens</span></span><span><strong class="row-value">1,723</strong><span class="row-label">Model output tokens</span></span><span><strong class="row-value">Exit 0</strong><span class="row-label">Shell status</span></span></span></span></summary>
         <div class="call-metrics">
         <span class="call-stats">
           <span><strong>40,848</strong><span>Model response tokens</span></span>
@@ -524,7 +633,7 @@ assert cycles == {(&#x27;run_lint&#x27;, &#x27;run_lint_on_dir&#x27;), (&#x27;ru
 PY
 git status --short -- call-graph.dot</code></pre>
           <div class="metrics">
-            <div><strong>284 ms</strong><span>Runtime</span></div>
+            <div><strong data-duration-ms="284">0m 0.284s</strong><span>Runtime</span></div>
             <div><strong>19</strong><span>Tool output tokens</span></div>
             <span class="exit success">Exit 0</span>
           </div>
@@ -564,6 +673,15 @@ const kinds = {
 };
 const format = new Intl.NumberFormat('en');
 const number = (value) => Number.isFinite(value) ? format.format(value) : '—';
+
+function formatDuration(ms) {
+  if (!Number.isFinite(ms)) return '—';
+  const rounded = Math.round(ms);
+  const minutes = Math.floor(rounded / 60000);
+  const seconds = (rounded % 60000) / 1000;
+  return `${minutes}m ${number(seconds)}s`;
+}
+
 const escapeHTML = (value) => String(value ?? '').replace(/[&<>"']/g,
   (character) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[character]));
 
@@ -589,8 +707,33 @@ function toolCommands(payload) {
   return [typeof input === 'string' ? input || payload.name : JSON.stringify(input, null, 2)];
 }
 
+function diagnosticText(text) {
+  if (typeof text !== 'string') return '';
+  const captured = text.trim();
+  return captured.includes('\n') ? captured : captured.replaceAll('\\n', '\n').replaceAll('\\t', '\t');
+}
+
+function commandDiagnostic(exit, stderr, output, error) {
+  const reportedError = diagnosticText(typeof error === 'object' && error ? error.message : error);
+  if (reportedError) return {label: 'Error message', text: reportedError};
+  if (!Number.isInteger(exit) || exit === 0) return undefined;
+  const separate = diagnosticText(stderr);
+  if (separate) return {label: 'Standard error', text: separate};
+  const combined = diagnosticText(output);
+  if (!combined) return undefined;
+  const diagnosticStart = combined.search(/^\s*(?:Error:|Fatal:|Traceback \(most recent call last\):)/im);
+  return diagnosticStart >= 0
+    ? {label: 'Error in captured output', text: combined.slice(diagnosticStart).trim()}
+    : {label: 'Captured command output', text: combined};
+}
+
+function renderCommandDiagnostic(diagnostic) {
+  return diagnostic ? '<div class="command-diagnostic"><h3>' + diagnostic.label +
+    '</h3><pre><code>' + escapeHTML(diagnostic.text) + '</code></pre></div>' : '';
+}
+
 function outputMetrics(output) {
-  const blocks = Array.isArray(output) ? output.map((block) => block.text ?? '') : [output ?? ''];
+  const blocks = Array.isArray(output) ? output.map((block) => block?.text ?? block ?? '') : [output ?? ''];
   const header = (text) => String(text).split(/^(?:Final )?Output:\s*$/m)[0];
   const parseHeader = (text) => {
     const result = {};
@@ -602,6 +745,8 @@ function outputMetrics(output) {
       const match = header(text).match(pattern);
       if (match) result[field] = Number(match[1]);
     }
+    const outputStart = String(text).match(/^(?:Final )?Output:[ \t]*\r?\n/m);
+    if (outputStart) result.diagnostic = commandDiagnostic(result.exit, undefined, text.slice(outputStart.index + outputStart[0].length));
     return result;
   };
   const commands = [];
@@ -610,10 +755,11 @@ function outputMetrics(output) {
       const value = typeof block === 'string' ? JSON.parse(block) : block;
       for (const item of Array.isArray(value) ? value : [value]) {
         const result = item?.value ?? item;
-        if (result && ('wall_time_seconds' in Object(result) || 'original_token_count' in Object(result))) {
-          commands.push({seconds: result.wall_time_seconds, tokens: result.original_token_count, exit: result.exit_code});
+        if (result && ['wall_time_seconds', 'original_token_count', 'exit_code'].some((key) => key in Object(result))) {
+          commands.push({seconds: result.wall_time_seconds, tokens: result.original_token_count, exit: result.exit_code,
+            diagnostic: commandDiagnostic(result.exit_code, result.stderr, result.output, result.error)});
         } else if (item?.status === 'rejected') {
-          commands.push({});
+          commands.push({diagnostic: commandDiagnostic(undefined, undefined, undefined, item.reason)});
         }
       }
     } catch {
@@ -660,7 +806,7 @@ function collectSpawnedAgents(output, agents) {
     return;
   }
   if (!output || typeof output !== 'object' || output.error || output.isError) return;
-  const id = output.agent_id ?? output.new_agent_id;
+  const id = output.agent_id ?? output.new_agent_id ?? output.task_name;
   if (typeof id === 'string' && id) agents.add(id);
   for (const key of ['text', 'content', 'structuredContent', 'value', 'result']) {
     if (output[key] !== undefined) collectSpawnedAgents(output[key], agents);
@@ -674,7 +820,9 @@ function parseTrajectory(text) {
   const agents = new Set();
   let date;
   let prompt;
-  const timing = {reasoning: [], commentary: [], finalResponses: []};
+  let thread;
+  const timing = {reasoning: [], commentary: [], finalResponses: [], tasks: []};
+  let taskStart;
   let firstEvent;
   let lastEvent;
   for (const [lineNumber, line] of text.split(/\r?\n/).entries()) {
@@ -688,6 +836,10 @@ function parseTrajectory(text) {
     if (!record || typeof record !== 'object') continue;
     date ??= record.timestamp;
     const payload = record.payload ?? {};
+    if (record.type === 'session_meta' && !thread) {
+      const spawn = payload.source?.subagent?.thread_spawn;
+      thread = {id: payload.id, parent: spawn?.parent_thread_id, path: spawn?.agent_path, nickname: spawn?.agent_nickname};
+    }
     if (prompt === undefined && ((payload.type === 'message' && payload.role === 'user') || payload.type === 'user_message')) {
       const blocks = Array.isArray(payload.content) ? payload.content.map((block) => block?.text) : [];
       const parts = [typeof payload.message === 'string' ? payload.message : payload.content, ...blocks]
@@ -699,8 +851,14 @@ function parseTrajectory(text) {
       firstEvent ??= timestamp;
       lastEvent = timestamp;
       if (record.type === 'session_meta') timing.session ??= Date.parse(payload.timestamp);
-      if (payload.type === 'task_started') timing.start ??= timestamp;
+      if (payload.type === 'task_started') {
+        timing.hasTaskStart = true;
+        timing.start ??= timestamp;
+        taskStart ??= timestamp;
+      }
       if (payload.type === 'task_complete') {
+        if (Number.isFinite(taskStart) && timestamp >= taskStart) timing.tasks.push([taskStart, timestamp]);
+        taskStart = undefined;
         timing.end = timestamp;
         timing.recordedDuration = payload.duration_ms;
       }
@@ -752,14 +910,16 @@ function parseTrajectory(text) {
       pending = [];
     }
   }
-  if (!calls.size) throw new Error('No supported tool calls were found in this rollout.');
+  if (!calls.size && !thread) throw new Error('No Codex session metadata or supported tool calls were found.');
   if ([...calls.values()].some((call) => Math.max(Date.parse(call.timestamp), Date.parse(call.completedAt) || 0) > timing.end)) {
     timing.end = undefined;
     timing.recordedDuration = undefined;
   }
   timing.start ??= firstEvent;
   timing.end ??= lastEvent;
-  return {date, calls: [...calls.values()], timing, agentCount: 1 + agents.size, subagentCount: agents.size, prompt};
+  timing.firstEvent = firstEvent;
+  timing.lastEvent = lastEvent;
+  return {date, calls: [...calls.values()], timing, agentCount: 1 + agents.size, subagentCount: agents.size, spawnedAgents: agents, thread, prompt};
 }
 
 function describeHotspot(command) {
@@ -795,7 +955,7 @@ function renderHotspots(rows) {
     const firstLine = command.trim().split(/\r?\n/, 1)[0];
     const preview = firstLine.length > 120 ? firstLine.slice(0, 117) + '…' : firstLine;
     return `<li><div class="hotspot-row"><a href="#command-${id}">Command ${id} <code>${escapeHTML(preview)}</code></a>
-      <strong>${number(runtime)} ms</strong></div><p>${describeHotspot(command)}</p></li>`;
+      <strong>${formatDuration(runtime)}</strong></div><p>${describeHotspot(command)}</p></li>`;
   }).join('');
   return `<section class="hotspots" aria-labelledby="hotspot-heading"><h2 id="hotspot-heading">Runtime hotspots</h2>
     ${items ? `<p>Up to five commands, ranked by recorded runtime. Commands with a positive recorded runtime are shown.</p><ol>${items}</ol>`
@@ -808,10 +968,10 @@ function renderExitOne(rows) {
   if (!failed.length) {
     return `<section class="hotspots" aria-labelledby="exit-one-heading">${title}<p>No commands recorded exit code 1.</p></section>`;
   }
-  const total = (values) => {
+  const total = (values, formatValue = number) => {
     const known = values.filter(Number.isFinite);
     if (!known.length) return '—';
-    return number(known.reduce((sum, value) => sum + value, 0)) +
+    return formatValue(known.reduce((sum, value) => sum + value, 0)) +
       (known.length < values.length ? ' (partial)' : '');
   };
   const affected = [...new Set(failed.map((row) => row.call))];
@@ -823,14 +983,14 @@ function renderExitOne(rows) {
   const stat = (label, value) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
   const items = failed.map((row) => `<li><div class="hotspot-row"><a href="#command-${row.id}">Command ${row.id}
     <code>${escapeHTML(row.command.trim().split(/\r?\n/, 1)[0].slice(0, 120))}</code></a>
-    <strong>${Number.isFinite(row.runtime) ? number(row.runtime) + ' ms' : 'Runtime unavailable'}</strong></div>
+    <strong>${Number.isFinite(row.runtime) ? formatDuration(row.runtime) : 'Runtime unavailable'}</strong></div>
     <p>${number(row.tokens)} tool output tokens · Exit 1</p></li>`).join('');
   return `<section class="hotspots" aria-labelledby="exit-one-heading">${title}
     <p>${failed.length} ${failed.length === 1 ? 'command' : 'commands'} exited with code 1 across ${affected.length} ${affected.length === 1 ? 'tool call' : 'tool calls'}.</p>
     <dl class="elapsed-metrics">
-      ${stat('Reported command runtime (ms)', total(failed.map((row) => row.runtime)))}
+      ${stat('Reported command runtime', total(failed.map((row) => row.runtime), formatDuration))}
       ${stat('Command output tokens', total(failed.map((row) => row.tokens)))}
-      ${stat('Associated tool round trips (ms, summed)', total(roundTrips))}
+      ${stat('Associated tool round trips (summed)', total(roundTrips, formatDuration))}
       ${stat('Associated model input tokens', total(usage.map((entry) => entry?.input_tokens)))}
       ${stat('Associated model output tokens', total(usage.map((entry) => entry?.output_tokens)))}
     </dl>
@@ -867,9 +1027,7 @@ function renderElapsed(timing, calls, reportedMs) {
   }
   if (cursor < end) gaps.push({from: cursor, to: end, previous});
   const gapTime = elapsed - toolTime;
-  const duration = (ms) => ms >= 60000
-    ? `${Math.floor(ms / 60000)}m ${((ms % 60000) / 1000).toFixed(1)}s`
-    : `${(ms / 1000).toFixed(ms > 0 && ms < 1000 ? 3 : 1)}s`;
+  const duration = formatDuration;
   const fraction = (ms) => elapsed > 0 ? 100 * ms / elapsed : 0;
   const shellTimes = calls.flatMap((call) => call.metrics?.commands ?? []).map((result) => result.seconds).filter(Number.isFinite);
   const shellTime = shellTimes.reduce((sum, seconds) => sum + seconds * 1000, 0);
@@ -900,23 +1058,22 @@ function renderElapsed(timing, calls, reportedMs) {
 }
 
 function renderOverview({timing, agentCount, subagentCount, prompt}) {
-  const hasElapsed = Number.isFinite(timing.start) && Number.isFinite(timing.end) && timing.end >= timing.start;
-  const seconds = hasElapsed ? Math.round((timing.end - timing.start) / 100) / 10 : 0;
-  const duration = hasElapsed
-    ? (seconds >= 60 ? `${Math.floor(seconds / 60)}m ${(seconds % 60).toFixed(1)}s` : `${seconds.toFixed(1)}s`)
-    : 'Unavailable';
+  const duration = Number.isFinite(timing.start) && Number.isFinite(timing.end) && timing.end >= timing.start
+    ? formatDuration(timing.end - timing.start) : 'Unavailable';
   return `<section class="trajectory-prompt" aria-labelledby="prompt-heading">
     <h2 id="prompt-heading">Original prompt</h2>
     ${prompt ? `<blockquote>${escapeHTML(prompt)}</blockquote>` : '<p>No initial user prompt was found in the rollout.</p>'}
   </section><dl class="trajectory-overview">
     <div><dt>Recorded trajectory duration</dt><dd>${duration}</dd></div>
     <div><dt>Agents recorded</dt><dd>${number(agentCount)}</dd></div>
-    <div><dt>Sub-agents created</dt><dd>${number(subagentCount)}</dd><span>Unique successful creations recorded in this file</span></div>
+    <div><dt>Sub-agents created</dt><dd>${number(subagentCount)}</dd><span>Unique successful creations recorded in the rollout or linked files</span></div>
   </dl>`;
 }
 
 let blueprintBaseline;
 let blueprintCurrent;
+const loadedFiles = new Map();
+let activeFile;
 
 function blueprintData({timing, calls, agentCount}, filename) {
   const {start, end} = timing;
@@ -943,25 +1100,25 @@ function blueprintData({timing, calls, agentCount}, filename) {
 function renderBlueprint(current, baseline) {
   const trajectories = baseline ? [baseline, current] : [current];
   const limit = Math.max(0, ...trajectories.map((entry) => entry.duration ?? 0));
-  const seconds = (ms, places = 1) => Number.isFinite(ms) ? `${(ms / 1000).toFixed(places)} s` : '—';
+  const seconds = formatDuration;
   const percent = (ms) => limit > 0 ? 100 * ms / limit : 0;
   const cells = trajectories.map((entry, index) => {
     const name = baseline && index === 0 ? 'Baseline' : 'Current';
     const bar = Number.isFinite(entry.duration)
-      ? `<div class="blueprint-track" role="img" aria-label="${name}: ${seconds(entry.duration)} elapsed, ${seconds(entry.toolTime, 3)} in matched tool calls">
+      ? `<div class="blueprint-track" role="img" aria-label="${name}: ${seconds(entry.duration)} elapsed, ${seconds(entry.toolTime)} in matched tool calls">
         <span class="blueprint-span" style="width:${percent(entry.duration)}%"></span>
         ${entry.merged.map(([from, to]) => `<span class="blueprint-tool" style="left:${percent(from)}%;width:${percent(to - from)}%"></span>`).join('')}</div>`
       : '<p class="blueprint-missing">Elapsed time unavailable.</p>';
     const stats = [
       ['Elapsed', seconds(entry.duration)],
-      ['Tools', Number.isFinite(entry.duration) ? seconds(entry.toolTime, 3) : '—'],
+      ['Tools', Number.isFinite(entry.duration) ? seconds(entry.toolTime) : '—'],
       ['Agents', number(entry.agentCount)],
       ['Calls', number(entry.calls)],
       ['Peak input tokens', number(entry.peak)],
       ['Nonzero exits', number(entry.exits)],
     ].map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('');
     return `<div class="blueprint-row"><p class="blueprint-name"><strong>${name}</strong> <span>${escapeHTML(entry.filename)}</span></p>${bar}
-      ${Number.isFinite(entry.duration) ? `<div class="blueprint-axis" aria-hidden="true"><span>0 s</span><span>${seconds(limit)}</span></div>` : ''}
+      ${Number.isFinite(entry.duration) ? `<div class="blueprint-axis" aria-hidden="true"><span>0m 0s</span><span>${seconds(limit)}</span></div>` : ''}
       <dl class="blueprint-stats">${stats}</dl></div>`;
   }).join('');
   return `<section class="blueprint" aria-labelledby="blueprint-heading"><div class="blueprint-head">
@@ -974,9 +1131,29 @@ function renderBlueprint(current, baseline) {
     <li><span class="blueprint-key tool"></span>Matched tool calls</li></ul></section>`;
 }
 
+function renderActiveAgents() {
+  const root = ancestryRoot(activeFile);
+  const family = activeFile === undefined
+    ? [[undefined, {trajectory: initialTiming}]]
+    : [...loadedFiles].filter(([key]) => ancestryRoot(key) === root);
+  const agents = family.filter(([, {trajectory}]) => trajectory.timing.hasTaskStart || trajectory.calls.length);
+  const entries = agents.map(([key, {trajectory}]) => {
+    const thread = trajectory.thread ?? {};
+    const name = escapeHTML(thread.parent ? thread.nickname || thread.path || 'Sub-agent' : 'Main agent');
+    const role = thread.parent ? 'Sub-agent · ' : '';
+    const calls = trajectory.calls.length;
+    const label = key === undefined ? name
+      : '<button type="button" class="active-agent-button" data-trajectory-key="' + escapeHTML(key) +
+        '" aria-pressed="' + (key === activeFile) + '">' + name + '</button>';
+    return '<li>' + label + '<span>' + role + number(calls) + (calls === 1 ? ' tool call' : ' tool calls') + '</span></li>';
+  }).join('');
+  return '<section class="active-agents" aria-labelledby="active-agents-heading"><h2 id="active-agents-heading">Active agents</h2>' +
+    (entries ? '<ul>' + entries + '</ul>' : '<p>No task or tool activity was recorded for the loaded agents.</p>') + '</section>';
+}
+
 function refreshBlueprint() {
   const target = document.getElementById('trajectory-blueprint');
-  if (target && blueprintCurrent) target.innerHTML = renderBlueprint(blueprintCurrent, blueprintBaseline);
+  if (target && blueprintCurrent) target.innerHTML = renderBlueprint(blueprintCurrent, blueprintBaseline) + renderActiveAgents();
 }
 
 document.addEventListener('click', (event) => {
@@ -999,6 +1176,10 @@ function modelDelivery(call) {
 }
 
 function renderTrajectory({date, calls, timing, agentCount, subagentCount, prompt}, filename) {
+  if (!calls.length) {
+    return `${renderOverview({timing, agentCount, subagentCount, prompt})}<div id="trajectory-blueprint"></div>
+      <p class="source">${escapeHTML(filename)}</p><p>No supported tool calls were recorded in this rollout.</p>`;
+  }
   let index = 0;
   const rows = calls.flatMap((call, offset) => {
     call.number = offset + 1;
@@ -1013,14 +1194,14 @@ function renderTrajectory({date, calls, timing, agentCount, subagentCount, promp
   const tokensMax = max(rows.map((row) => row.tokens));
   const contextMax = max(calls.map((call) => call.usage?.input_tokens));
   const ratio = (value, limit) => Number.isFinite(value) ? value / limit : 0;
-  const ticks = (limit) => [number(0), number(Math.round(limit / 2)), number(limit)];
-  const bar = (kind, target, label, value, limit, unit, span = 1) =>
-    `<li class="kind-${kind}" style="grid-column:span ${span}"><a href="#${target}" aria-label="${label}, ${number(value)} ${unit}">
-      <span class="bar-value" aria-hidden="true">${number(value)}</span>
+  const ticks = (limit, display = number) => [display(0), display(Math.round(limit / 2)), display(limit)];
+  const bar = (kind, target, label, value, limit, unit, span = 1, display = number) =>
+    `<li class="kind-${kind}" style="grid-column:span ${span}"><a href="#${target}" aria-label="${label}, ${display(value)}${unit ? ' ' + unit : ''}">
+      <span class="bar-value" aria-hidden="true">${display(value)}</span>
       <span class="bar" style="--height:${ratio(value, limit)}" aria-hidden="true"></span>
       <span class="command-number" aria-hidden="true">${label}</span></a></li>`;
   const plots = [
-    ['runtime', 'Runtime (ms)', rows.map((row) => bar(row.call.kind, `command-${row.id}`, row.id, row.runtime, runtimeMax, 'ms'))],
+    ['runtime', 'Runtime', rows.map((row) => bar(row.call.kind, `command-${row.id}`, row.id, row.runtime, runtimeMax, '', 1, formatDuration))],
     ['tokens', 'Tool output tokens', rows.map((row) => bar(row.call.kind, `command-${row.id}`, row.id, row.tokens, tokensMax, 'tokens'))],
     ['context', 'Context window growth', calls.map((call) => bar(call.kind, `call-${call.number}`, `Call ${call.number}`, call.usage?.input_tokens, contextMax, 'model input tokens', call.commands.length))],
   ];
@@ -1028,13 +1209,13 @@ function renderTrajectory({date, calls, timing, agentCount, subagentCount, promp
     <h3>${label}</h3>${kind === 'context' ? '<p>Model input tokens per call, including cached input.</p>' : ''}
     <ol style="grid-template-columns:repeat(${rows.length}, minmax(0, 1fr))">${bars.join('')}</ol></div>`).join('');
   const points = rows.filter((row) => Number.isFinite(row.runtime) && Number.isFinite(row.tokens)).map((row) => {
-    const label = `Entry ${row.id} · ${number(row.runtime)} ms · ${number(row.tokens)} tool output tokens · ${kinds[row.call.kind]}`;
+    const label = `Entry ${row.id} · ${formatDuration(row.runtime)} · ${number(row.tokens)} tool output tokens · ${kinds[row.call.kind]}`;
     return `<a href="#command-${row.id}" class="scatter-point kind-${row.call.kind}" style="--x:${100 * ratio(row.runtime, runtimeMax)}%;--y:${100 * ratio(row.tokens, tokensMax)}%" aria-label="${label}" title="${label}"></a>`;
   });
   const axis = (values) => values.map((value) => `<span>${value}</span>`).join('');
   const scatter = points.length ? `<figure class="scatter"><figcaption>Runtime vs. tool output tokens</figcaption><div class="scatter-y-label">Tool output tokens</div>
     <div class="scatter-grid"><div class="scatter-y-ticks" aria-hidden="true">${axis(ticks(tokensMax).reverse())}</div><div class="scatter-area">${points.join('')}</div>
-    <div class="scatter-x-ticks" aria-hidden="true">${axis(ticks(runtimeMax))}</div><div class="scatter-x-label">Runtime (ms)</div></div></figure>` : '';
+    <div class="scatter-x-ticks" aria-hidden="true">${axis(ticks(runtimeMax, formatDuration))}</div><div class="scatter-x-label">Runtime</div></div></figure>` : '';
   const legend = Object.entries(kinds).map(([kind, label]) => {
     const call = calls.find((candidate) => candidate.kind === kind);
     return call ? `<li class="kind-${kind}"><a href="#call-${call.number}"><span class="kind-dot" aria-hidden="true"></span>${label}</a></li>` : '';
@@ -1050,15 +1231,15 @@ function renderTrajectory({date, calls, timing, agentCount, subagentCount, promp
     const status = failed ? `<span class="is-nonzero">${failed} nonzero</span>` : exits.length === entries.length ? 'Exit 0' : '—';
     const delivery = modelDelivery(call);
     const stats = fields([
-      [Number.isFinite(call.metrics?.seconds) ? `${number(call.metrics.seconds * 1000)} ms` : '—', 'Call wall time'],
+      [formatDuration(call.metrics?.seconds * 1000), 'Call wall time'],
       [number(call.usage?.input_tokens), 'Model input tokens'],
       [number(call.usage?.output_tokens), 'Model output tokens'],
       [status, 'Shell exits'],
       [delivery.label, 'Result to model'],
     ]);
     const commands = entries.map((row) => `<div class="command" id="command-${row.id}"><pre><code>${escapeHTML(row.command)}</code></pre>
-      <div class="metrics">${fields([[Number.isFinite(row.runtime) ? `${number(row.runtime)} ms` : '—', 'Runtime'], [number(row.tokens), 'Tool output tokens']])}
-      ${Number.isInteger(row.exit) ? `<span class="exit ${row.exit === 0 ? 'success' : 'failure'}">Exit ${row.exit}</span>` : ''}</div></div>`).join('');
+      <div class="metrics">${fields([[formatDuration(row.runtime), 'Runtime'], [number(row.tokens), 'Tool output tokens']])}
+      ${Number.isInteger(row.exit) ? `<span class="exit ${row.exit === 0 ? 'success' : 'failure'}">Exit ${row.exit}</span>` : ''}</div>${renderCommandDiagnostic(row.diagnostic)}</div>`).join('');
     return `<article class="kind-${call.kind}" id="call-${call.number}"><details><summary class="call-summary"><span class="call-head">
       <span><span class="call-title">Call ${call.number} <span class="call-kind">${kinds[call.kind]}</span></span><time>${escapeHTML(call.timestamp ?? '')}</time></span>
       <span class="row-stats">${stats}</span></span></summary>
@@ -1091,7 +1272,7 @@ initialTiming.calls.forEach((call, index) => {
       call,
       id: Number(element.id.slice(8)),
       command: element.querySelector('code').textContent,
-      runtime: metricNumber(runtime.textContent),
+      runtime: Number(runtime.dataset.durationMs),
       tokens: metricNumber(tokens.textContent),
       exit: metricNumber(element.querySelector('.exit').textContent),
     };
@@ -1109,29 +1290,219 @@ refreshBlueprint();
 
 const picker = document.getElementById('trajectory-file');
 const pickerStatus = document.getElementById('trajectory-status');
+const fileNavigation = document.getElementById('trajectory-files');
 let selection = 0;
-async function loadTrajectory(file) {
+
+function rolloutGroups(files) {
+  const groups = new Map();
+  for (const [key, file] of files) {
+    const parent = file.trajectory.thread?.parent;
+    if (!groups.has(parent)) groups.set(parent, []);
+    groups.get(parent).push([key, file]);
+  }
+  return groups;
+}
+
+function ancestryRoot(key) {
+  const seen = new Set();
+  while (loadedFiles.get(key)?.trajectory.thread?.parent && !seen.has(key)) {
+    seen.add(key);
+    key = loadedFiles.get(key).trajectory.thread.parent;
+  }
+  return key;
+}
+
+function renderAgentLifecycle() {
+  const root = ancestryRoot(activeFile);
+  const family = [...loadedFiles].filter(([key, file]) => file.trajectory.thread?.parent && ancestryRoot(key) === root);
+  const duration = formatDuration;
+  const heading = '<h2 id="lifecycle-heading">Sub-agent lifecycle</h2>';
+  if (!family.length) {
+    return `<section class="agent-lifecycle" aria-labelledby="lifecycle-heading">${heading}
+      <p>Load the linked sub-agent rollouts to compare their wall time and active time.</p></section>`;
+  }
+  const lanes = family.map(([key, file]) => {
+    const {trajectory} = file;
+    const {timing, thread} = trajectory;
+    const start = Number.isFinite(timing.session) ? timing.session : timing.firstEvent;
+    const end = timing.lastEvent;
+    const valid = Number.isFinite(start) && Number.isFinite(end) && end >= start;
+    const activity = valid ? blueprintData({...trajectory, timing: {start, end}}, file.name) : null;
+    return {key, file, thread, start, end, valid, activity, tasks: timing.tasks};
+  }).sort((a, b) => (a.valid ? a.start : Infinity) - (b.valid ? b.start : Infinity));
+  const rootStart = loadedFiles.get(root)?.trajectory.timing.start;
+  const valid = lanes.filter((lane) => lane.valid);
+  const starts = valid.map((lane) => lane.start);
+  if (Number.isFinite(rootStart)) starts.push(rootStart);
+  const origin = Math.min(...starts);
+  const range = Math.max(...valid.map((lane) => lane.end)) - origin;
+  const position = (ms) => range > 0 ? 100 * ms / range : 0;
+  const bar = (kind, from, to) => `<span class="lifecycle-${kind}" style="left:${position(from - origin)}%;width:${position(to - from)}%"></span>`;
+  const relative = (timestamp) => duration(timestamp - origin);
+  const rows = lanes.map(({key, file, thread, start, end, valid, activity, tasks}) => {
+    const name = escapeHTML(thread.nickname || thread.path || file.name);
+    const taskSpans = valid ? tasks.map(([from, to]) => [Math.max(start, from), Math.min(end, to)])
+      .filter(([from, to]) => to >= from) : [];
+    const taskTime = taskSpans.length ? taskSpans.reduce((sum, [from, to]) => sum + to - from, 0) : undefined;
+    const tools = activity?.merged.map(([from, to]) => bar('tool', start + from, start + to)).join('') ?? '';
+    const graphics = valid ? `<div class="lifecycle-track" aria-hidden="true">${bar('wall', start, end)}
+      ${taskSpans.map(([from, to]) => bar('task', from, to)).join('')}${tools}</div>` : '';
+    return `<li><div class="lifecycle-label">
+      <button type="button" class="trajectory-tab lifecycle-agent" data-trajectory-key="${escapeHTML(key)}"><strong>${name}</strong></button>
+      ${valid ? `<span>+${relative(start)} to +${relative(end)}</span>` : ''}</div>
+      ${graphics}<dl class="blueprint-stats">
+      <div><dt>Wall time</dt><dd>${duration(valid ? end - start : undefined)}</dd></div>
+      <div><dt>Task-active time</dt><dd>${duration(taskTime)}</dd></div>
+      <div><dt>Matched tool time</dt><dd>${duration(activity?.toolTime)}</dd></div>
+      </dl></li>`;
+  }).join('');
+  return `<section class="agent-lifecycle" aria-labelledby="lifecycle-heading">${heading}
+    <p>Wall time spans session creation to the last recorded event. Task-active time sums completed task intervals and includes time spent waiting within a task. Matched tool time covers tool request to result. The shared clock starts at the earliest of the parent task start and the loaded sub-agent lifetimes.</p>
+    ${valid.length ? `<div class="blueprint-axis" aria-hidden="true"><span>0m 0s</span><span>${duration(range)}</span></div>` : ''}
+    <ol>${rows}</ol>
+    <ul class="blueprint-legend"><li><span class="blueprint-key lifecycle-wall"></span>Recorded lifetime</li>
+    <li><span class="blueprint-key lifecycle-task"></span>Task-active</li>
+    <li><span class="blueprint-key lifecycle-tool"></span>Matched tools</li></ul></section>`;
+}
+
+function renderFileNavigation() {
+  const groups = rolloutGroups(loadedFiles);
+  const seen = new Set();
+  function renderBranch(key, file) {
+    if (seen.has(key)) return '';
+    seen.add(key);
+    const thread = file.trajectory.thread ?? {};
+    const label = thread.parent ? thread.nickname || thread.path || 'Sub-agent' : 'Main agent';
+    const branch = (thread.id ? groups.get(thread.id) ?? [] : []).map(([child, entry]) => renderBranch(child, entry)).join('');
+    return `<li><div class="rollout-entry"><button type="button" class="trajectory-tab" data-trajectory-key="${escapeHTML(key)}" aria-pressed="${key === activeFile}">
+      <strong>${escapeHTML(label)}</strong><span>${escapeHTML(thread.path ? thread.path + ' · ' : '')}${file.trajectory.calls.length} calls</span>
+      <span class="trajectory-filename">${escapeHTML(file.name)}</span></button>
+      <button type="button" class="remove-rollout" data-remove-rollout="${escapeHTML(key)}" aria-label="Remove ${escapeHTML(file.name)}">Remove</button></div>${branch ? `<ul>${branch}</ul>` : ''}</li>`;
+  }
+  const roots = [...loadedFiles].filter(([, file]) => !file.trajectory.thread?.parent);
+  let entries = roots.map(([key, file]) => renderBranch(key, file)).join('');
+  for (const [parent, children] of groups) {
+    if (!parent || loadedFiles.has(parent)) continue;
+    const branch = children.map(([key, file]) => renderBranch(key, file)).join('');
+    if (branch) entries += `<li><p class="missing-parent">Parent rollout not loaded · ${escapeHTML(parent)}</p><ul>${branch}</ul></li>`;
+  }
+  for (const [key, file] of loadedFiles) entries += renderBranch(key, file);
+  fileNavigation.innerHTML = `<section class="trajectory-files" aria-labelledby="trajectory-files-heading">
+    <h2 id="trajectory-files-heading">Loaded agents</h2>
+    <p>Select an agent to see its prompt, timeline, and tool calls.</p><ul>${entries}</ul></section>${renderAgentLifecycle()}`;
+}
+
+function showTrajectory(key) {
+  const file = loadedFiles.get(key);
   if (!file) return;
+  const {name, trajectory} = file;
+  const children = [...loadedFiles.values()].filter((item) => trajectory.thread?.id && item.trajectory.thread?.parent === trajectory.thread.id);
+  const knownChildren = new Set(trajectory.spawnedAgents);
+  for (const {trajectory: child} of children) {
+    if (child.thread.path) knownChildren.delete(child.thread.path);
+    knownChildren.add(child.thread.id ?? child.thread.path ?? child);
+  }
+  const view = {...trajectory, subagentCount: knownChildren.size, agentCount: 1 + knownChildren.size};
+  document.getElementById('trajectory-view').innerHTML = renderTrajectory(view, name);
+  blueprintCurrent = {...blueprintData(view, name), rolloutKey: key};
+  activeFile = key;
+  removeAllButton.disabled = false;
+  refreshBlueprint();
+  renderFileNavigation();
+  if (window.location.hash) history.replaceState(null, '', window.location.href.split('#')[0]);
+}
+
+const removeAllButton = document.getElementById('remove-all-rollouts');
+
+function clearRolloutView(message) {
+  activeFile = undefined;
+  blueprintCurrent = undefined;
+  blueprintBaseline = undefined;
+  fileNavigation.innerHTML = '';
+  document.getElementById('trajectory-view').innerHTML = '<p class="empty-rollouts">Open one or more rollout files to view their trajectories.</p>';
+  if (window.location.hash) history.replaceState(null, '', window.location.href.split('#')[0]);
+  removeAllButton.disabled = true;
+  pickerStatus.textContent = message;
+  const openButton = document.getElementById('open-trajectory');
+  (openButton.hidden ? picker : openButton).focus();
+}
+
+function removeRollout(key) {
+  const removed = loadedFiles.get(key);
+  if (!removed) return;
+  loadedFiles.delete(key);
+  if (blueprintBaseline?.rolloutKey === key) blueprintBaseline = undefined;
+  if (!loadedFiles.size) {
+    clearRolloutView('Rollout removed.');
+    return;
+  }
+  const parent = removed.trajectory.thread?.parent;
+  const next = activeFile !== key ? activeFile : loadedFiles.has(parent) ? parent : loadedFiles.keys().next().value;
+  showTrajectory(next);
+  pickerStatus.textContent = 'Rollout removed.';
+  Array.from(fileNavigation.querySelectorAll('[data-trajectory-key]'))
+    .find((button) => button.dataset.trajectoryKey === next)?.focus();
+}
+
+removeAllButton.addEventListener('click', () => {
+  ++selection;
+  picker.value = '';
+  loadedFiles.clear();
+  clearRolloutView('All rollouts removed.');
+});
+
+document.addEventListener('click', (event) => {
+  if (event.target.closest('[data-remove-initial]')) {
+    clearRolloutView('Rollout removed.');
+    return;
+  }
+  const removeButton = event.target.closest('[data-remove-rollout]');
+  if (removeButton) {
+    removeRollout(removeButton.dataset.removeRollout);
+    return;
+  }
+  const button = event.target.closest('[data-trajectory-key]');
+  if (!button) return;
+  const fromBlueprint = button.closest('.active-agents');
+  showTrajectory(button.dataset.trajectoryKey);
+  const navigation = fromBlueprint ? document.querySelector('.active-agents') : fileNavigation;
+  Array.from(navigation.querySelectorAll('[data-trajectory-key]'))
+    .find((entry) => entry.dataset.trajectoryKey === activeFile)?.focus();
+});
+
+async function loadTrajectories(files) {
+  if (!files.length) return;
   const current = ++selection;
-  pickerStatus.textContent = 'Reading trajectory…';
+  pickerStatus.textContent = 'Reading rollouts…';
   try {
-    const text = await file.text();
+    const results = await Promise.allSettled(Array.from(files, async (file) =>
+      ({name: file.name, trajectory: parseTrajectory(await file.text())})));
     if (current !== selection) return;
-    const trajectory = parseTrajectory(text);
-    const markup = renderTrajectory(trajectory, file.name);
-    document.getElementById('trajectory-view').innerHTML = markup;
-    blueprintCurrent = blueprintData(trajectory, file.name);
-    refreshBlueprint();
-    if (window.location.hash) history.replaceState(null, '', window.location.href.split('#')[0]);
-    pickerStatus.textContent = `Loaded ${trajectory.calls.length} tool calls.`;
-  } catch (error) {
-    if (current === selection) pickerStatus.textContent = `Could not load trajectory. ${error.message}`;
+    const added = [];
+    const errors = [];
+    results.forEach((result, index) => {
+      if (result.status === 'fulfilled') {
+        const {name, trajectory} = result.value;
+        const key = trajectory.thread?.id ?? name;
+        loadedFiles.set(key, result.value);
+        added.push(key);
+      } else {
+        errors.push(`${files[index].name}: ${result.reason.message}`);
+      }
+    });
+    if (added.length) {
+      const firstRoot = added.find((key) => !loadedFiles.get(key).trajectory.thread?.parent);
+      const parent = added.map((key) => loadedFiles.get(key).trajectory.thread?.parent).find((key) => loadedFiles.has(key));
+      showTrajectory(firstRoot ?? parent ?? activeFile ?? added[0]);
+    }
+    const loaded = added.length ? `${loadedFiles.size} ${loadedFiles.size === 1 ? 'rollout' : 'rollouts'} loaded.` : '';
+    pickerStatus.textContent = [loaded, ...errors].filter(Boolean).join(' ');
   } finally {
     if (current === selection) picker.value = '';
   }
 }
 
-picker.addEventListener('change', () => loadTrajectory(picker.files[0]));
+picker.addEventListener('change', () => loadTrajectories(picker.files));
 
 if (typeof window.showOpenFilePicker === 'function' && typeof window.showDirectoryPicker === 'function') {
   const openButton = document.getElementById('open-trajectory');
@@ -1183,16 +1554,17 @@ if (typeof window.showOpenFilePicker === 'function' && typeof window.showDirecto
 
   openButton.addEventListener('click', async () => {
     try {
-      const [handle] = await window.showOpenFilePicker({
+      const handles = await window.showOpenFilePicker({
         id: pickerId,
+        multiple: true,
         ...(folder && {startIn: folder}),
         types: [{description: 'Codex trajectory', accept: {'application/x-ndjson': ['.jsonl']}}],
       });
-      if (handle) await loadTrajectory(await handle.getFile());
+      await loadTrajectories(await Promise.all(handles.map((handle) => handle.getFile())));
     } catch (error) {
       if (error.name === 'AbortError') return;
       picker.hidden = fallbackLabel.hidden = false;
-      pickerStatus.textContent = 'Use the standard file picker to open a trajectory.';
+      pickerStatus.textContent = 'Use the standard file picker to open rollouts.';
     }
   });
 }

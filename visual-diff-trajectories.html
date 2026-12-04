@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Visual Diff · Trajectories</title>
+<style>
+:root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101923; color: #eef4fa; --panel: #182736; --line: #35485a; --muted: #becddd; --accent: #87ebd1; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+main { width: min(1240px, calc(100% - 2rem)); margin: auto; padding: 3rem 0; }
+header { display: flex; justify-content: space-between; gap: 1.25rem; align-items: flex-end; flex-wrap: wrap; margin-bottom: 1rem; }
+h1 { margin: 0; font-size: clamp(2.15rem, 6vw, 4rem); line-height: 1; letter-spacing: -.055em; }
+h2 { margin: 0 0 .45rem; font-size: 1.3rem; }
+p { margin: .55rem 0 0; color: var(--muted); line-height: 1.5; }
+button, input, select { font: inherit; }
+button, select, input[type="search"] { border: 1px solid var(--line); border-radius: .45rem; background: #213447; color: #eef4fa; padding: .5rem .75rem; }
+button { cursor: pointer; }
+button:disabled { opacity: .6; cursor: default; }
+button.primary { background: var(--accent); color: #10251f; border-color: var(--accent); font-weight: 700; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+#status { white-space: pre-line; }
+#status:not(:empty) { margin-bottom: 1rem; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: .85rem; padding: 1.15rem; margin-bottom: 1.15rem; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 265px), 1fr)); gap: .75rem; margin-top: 1rem; }
+.card { min-width: 0; border: 1px solid var(--line); border-top: 3px solid var(--run-color); border-radius: .6rem; padding: .8rem; background: #13202d; }
+.card-head { display: flex; gap: .65rem; justify-content: space-between; align-items: start; }
+.card h3 { margin: .1rem 0 0; font-size: 1rem; overflow-wrap: anywhere; }
+.card button { font-size: .875rem; padding: .25rem .4rem; }
+.metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem .45rem; margin: .9rem 0; }
+dt { color: var(--muted); font-size: .875rem; }
+dd { margin: .15rem 0 0; font-weight: 700; font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+summary { cursor: pointer; font-size: .9rem; }
+.agent-list { padding-inline-start: 1.15rem; margin-bottom: 0; color: var(--muted); font-size: .875rem; overflow-wrap: anywhere; }
+.agent-list li + li { margin-top: .35rem; }
+.filters, .actions { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .65rem; }
+.filters { margin: 1rem 0 .65rem; }
+.filters label { display: grid; gap: .25rem; color: var(--muted); font-size: .875rem; }
+.filters input { width: min(19rem, 100%); }
+#results { font-size: .875rem; margin: 0 0 .65rem; }
+.table-wrap { overflow: auto; max-height: 70vh; border: 1px solid var(--line); border-radius: .5rem; }
+table { width: 100%; border-collapse: separate; border-spacing: 0; }
+th, td { padding: .65rem .7rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+thead th { position: sticky; top: 0; z-index: 1; background: #203548; text-align: left; }
+thead th.run { border-top: 3px solid var(--run-color); min-width: 9rem; max-width: 13rem; overflow-wrap: anywhere; text-align: center; }
+tbody th { font-weight: 400; text-align: left; min-width: min(62vw, 19rem); width: 100%; }
+tbody tr:last-child > * { border-bottom: 0; }
+tbody tr:nth-child(even) { background: #142332; }
+.command-text { display: block; white-space: pre-wrap; overflow-wrap: anywhere; font: .875rem/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; }
+.command-text.full { margin-top: .45rem; }
+.count { font-variant-numeric: tabular-nums; text-align: center; }
+.count.missing { color: var(--muted); }
+.count.present { background: color-mix(in srgb, var(--run-color) 14%, transparent); font-weight: 700; }
+[hidden] { display: none !important; }
+@media (max-width: 560px) { main { padding-top: 1.75rem; } .panel { padding: .85rem; } }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div><h1>Visual diff · Trajectories</h1><p>Choose one folder per run, including its main-agent and sub-agent rollouts.</p></div>
+  <div class="actions">
+    <button type="button" class="primary" id="add-folder">Add rollout folder</button>
+    <button type="button" id="clear" hidden>Clear folders</button>
+    <input type="file" id="folder-input" webkitdirectory multiple hidden>
+  </div>
+</header>
+<p id="status" role="status"></p>
+<section class="panel" aria-labelledby="run-heading">
+  <h2 id="run-heading">Run summaries</h2>
+  <div id="runs"><p>No rollout folders selected.</p></div>
+  <p id="method" hidden>Duration spans the earliest recorded task start through the latest task completion across the folder. LLM interactions count recorded model responses across agents. Commands count shell invocations in tool calls with a recorded result, including nonzero exits.</p>
+</section>
+<section class="panel" id="comparison" aria-labelledby="command-heading" hidden>
+  <h2 id="command-heading">Command comparison</h2>
+  <p>Each cell shows how often that exact shell command ran in the folder. Multi-line shell invocations are compared as a unit.</p>
+  <div class="filters">
+    <label>Search commands <input id="search" type="search" autocomplete="off"></label>
+    <label>Show <select id="filter"><option value="all">All commands</option><option value="differences">Different counts</option><option value="shared">Present in every run</option><option value="unique">Only in one run</option></select></label>
+  </div>
+  <p id="results" role="status"></p>
+  <div id="command-table"></div>
+</section>
+</main>
+<script>
+const colors = ['#87ebd1', '#a8bdff', '#ffd191', '#ecb0f4', '#d2e986', '#f4a8ad'];
+const numbers = new Intl.NumberFormat('en');
+const runs = [];
+let nextRun = 0;
+const escapeHTML = (value) => String(value ?? '').replace(/[&<>"']/g,
+  (character) => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[character]));
+
+function duration(ms) {
+  if (!Number.isFinite(ms) || ms < 0) return 'Unavailable';
+  const rounded = Math.round(ms);
+  return `${Math.floor(rounded / 60000)}m ${numbers.format((rounded % 60000) / 1000)}s`;
+}
+
+function decodeCommand(literal) {
+  if (literal.startsWith('"')) {
+    try { return JSON.parse(literal); } catch { /* Older wrappers also use JS string escapes. */ }
+  }
+  return literal.slice(1, -1).replace(/\\([\\'"`$nrt])/g,
+    (_, char) => ({n: '\n', r: '\r', t: '\t'}[char] ?? char));
+}
+
+function shellCommands({name, arguments: args, input}) {
+  if (/(?:^|[._])exec_command$/.test(name)) {
+    try {
+      const value = typeof (args ?? input) === 'string' ? JSON.parse(args ?? input) : args ?? input;
+      const command = value?.cmd ?? value?.command;
+      return typeof command === 'string' ? [command] : [];
+    } catch { return []; }
+  }
+  if (name !== 'exec' || typeof input !== 'string') return [];
+  const invocations = /\btools\.exec_command\s*\(\s*\{\s*(?:\w+\s*:\s*[^,{}]+,\s*)*?cmd\s*:\s*("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\[\s\S]|[^`\\])*`)/g;
+  return Array.from(input.matchAll(invocations), ([, literal]) => decodeCommand(literal));
+}
+
+function parseRollout(text, filename) {
+  let metadata;
+  let firstEvent = Infinity;
+  let lastEvent = -Infinity;
+  let start = Infinity;
+  let end = -Infinity;
+  let latestTaskStart = -Infinity;
+  const responses = new Set();
+  const legacy = new Set();
+  const calls = new Map();
+  const results = new Set();
+
+  for (const [index, raw] of text.split(/\r?\n/).entries()) {
+    if (!raw.trim()) continue;
+    let record;
+    try { record = JSON.parse(raw); } catch { throw new Error(`Invalid JSON on line ${index + 1}`); }
+    if (!record || typeof record !== 'object') continue;
+    const payload = record.payload ?? {};
+    const timestamp = Date.parse(record.timestamp);
+    if (Number.isFinite(timestamp)) {
+      firstEvent = Math.min(firstEvent, timestamp);
+      lastEvent = Math.max(lastEvent, timestamp);
+      if (payload.type === 'task_started') {
+        start = Math.min(start, timestamp);
+        latestTaskStart = Math.max(latestTaskStart, timestamp);
+      }
+      if (payload.type === 'task_complete') end = Math.max(end, timestamp);
+    }
+    if (record.type === 'session_meta') metadata ??= payload;
+    if (record.type === 'token_usage_record' && payload.usage) responses.add(payload.response_id ?? `record:${index}`);
+    if (record.type === 'event_msg' && payload.type === 'token_count' && payload.info?.last_token_usage) {
+      legacy.add(`${record.timestamp ?? index}:${payload.info.total_token_usage?.total_tokens ?? ''}`);
+    }
+    if (record.type !== 'response_item' || !payload.call_id) continue;
+    if (/^(?:function_call|custom_tool_call)$/.test(payload.type)) calls.set(payload.call_id, shellCommands(payload));
+    if (/^(?:function_call_output|custom_tool_call_output)$/.test(payload.type)) results.add(payload.call_id);
+  }
+  if (!metadata && !calls.size && !responses.size && !legacy.size) throw new Error('No Codex rollout records found');
+  const spawn = metadata?.source?.subagent?.thread_spawn;
+  const id = metadata?.id ?? filename;
+  const interactions = responses.size
+    ? Array.from(responses, (key) => key.startsWith('record:') ? `${id}:${key}` : `response:${key}`)
+    : Array.from(legacy, (key) => `${id}:legacy:${key}`);
+  const commands = Array.from(calls).filter(([id]) => results.has(id)).flatMap(([, commands]) => commands)
+    .map((command) => command.replace(/\r\n/g, '\n'));
+  const complete = Number.isFinite(end) && end >= latestTaskStart;
+  return {
+    id, filename, parent: spawn?.parent_thread_id, name: spawn?.agent_nickname ?? spawn?.agent_path,
+    start: Number.isFinite(start) ? start : firstEvent,
+    end: complete ? end : lastEvent,
+    inferredBounds: !Number.isFinite(start) || !complete,
+    interactions, commands,
+  };
+}
+
+function summarizeFolder(name, threads, color, id) {
+  const unique = [...new Map(threads.map((thread) => [thread.id, thread])).values()];
+  const started = unique.map((thread) => thread.start).filter(Number.isFinite);
+  const completed = unique.map((thread) => thread.end).filter(Number.isFinite);
+  const counts = new Map();
+  for (const thread of unique) {
+    for (const command of thread.commands) counts.set(command, (counts.get(command) ?? 0) + 1);
+  }
+  const interactionIds = new Set(unique.flatMap((thread) => thread.interactions));
+  const commandCount = [...counts.values()].reduce((total, count) => total + count, 0);
+  return {
+    name, id, color, counts, commandCount, threads: unique, interactionCount: interactionIds.size,
+    duration: started.length && completed.length ? Math.max(...completed) - Math.min(...started) : undefined,
+    inferredBounds: unique.some((thread) => thread.inferredBounds),
+    missingInteractionLogs: unique.filter((thread) => !thread.interactions.length).length,
+  };
+}
+
+function compareCommands(folders, query, filter) {
+  const commands = new Set(folders.flatMap((folder) => [...folder.counts.keys()]));
+  const match = query.toLowerCase();
+  return [...commands].map((command) => {
+    const counts = folders.map((folder) => folder.counts.get(command) ?? 0);
+    const present = counts.filter(Boolean).length;
+    const difference = Math.max(...counts) - Math.min(...counts);
+    return {command, counts, present, difference};
+  }).filter(({command, present, difference}) =>
+    command.toLowerCase().includes(match) &&
+    (filter === 'all' || (filter === 'differences' && difference > 0) ||
+     (filter === 'shared' && present === folders.length) || (filter === 'unique' && present === 1)))
+    .sort((a, b) => b.difference - a.difference || a.command.localeCompare(b.command));
+}
+
+const status = document.getElementById('status');
+const addButton = document.getElementById('add-folder');
+const folderInput = document.getElementById('folder-input');
+const search = document.getElementById('search');
+const filter = document.getElementById('filter');
+
+function renderSummaries() {
+  const target = document.getElementById('runs');
+  document.getElementById('method').hidden = !runs.length;
+  document.getElementById('clear').hidden = !runs.length;
+  if (!runs.length) {
+    target.innerHTML = '<p>No rollout folders selected.</p>';
+    return;
+  }
+  target.innerHTML = `<div class="cards">${runs.map((run) => {
+    const stats = [
+      ['Trajectory duration', duration(run.duration)],
+      ['LLM interactions', run.missingInteractionLogs === run.threads.length ? 'Unavailable' : numbers.format(run.interactionCount)],
+      ['Executed commands', numbers.format(run.commandCount)],
+      ['Agent rollouts', numbers.format(run.threads.length)],
+    ].map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('');
+    const agents = [...run.threads].sort((a, b) => Number(Boolean(a.parent)) - Number(Boolean(b.parent))).map((thread) => {
+      const label = thread.parent ? thread.name ?? 'Sub-agent' : 'Main agent';
+      return `<li><strong>${escapeHTML(label)}</strong> · ${numbers.format(thread.commands.length)} commands · ${thread.interactions.length ? numbers.format(thread.interactions.length) : 'unavailable'} LLM interactions<br>${escapeHTML(thread.filename)}</li>`;
+    }).join('');
+    return `<article class="card" style="--run-color:${run.color}"><div class="card-head"><h3>${escapeHTML(run.name)}</h3>
+      <button type="button" data-remove="${run.id}" aria-label="Remove ${escapeHTML(run.name)}">Remove</button></div>
+      <dl class="metrics">${stats}</dl>
+      ${run.inferredBounds ? '<p>Some task boundaries use first or last event timestamps.</p>' : ''}
+      ${run.missingInteractionLogs ? `<p>${run.missingInteractionLogs} agent rollout(s) have no model usage records.</p>` : ''}
+      <details><summary>Agent breakdown</summary><ul class="agent-list">${agents}</ul></details></article>`;
+  }).join('')}</div>`;
+}
+
+function renderComparison() {
+  document.getElementById('comparison').hidden = !runs.length;
+  if (!runs.length) return;
+  const rows = compareCommands(runs, search.value.trim(), filter.value);
+  const distinct = new Set(runs.flatMap((run) => [...run.counts.keys()])).size;
+  document.getElementById('results').textContent = `${numbers.format(rows.length)} of ${numbers.format(distinct)} distinct commands` +
+    (runs.length === 1 ? ' · Add another folder to compare counts.' : '');
+  const target = document.getElementById('command-table');
+  if (!rows.length) {
+    target.innerHTML = '<p>No commands match this view.</p>';
+    return;
+  }
+  const shown = rows.map(({command, counts}) => {
+    const lines = command.split('\n');
+    const code = lines.length > 1 || command.length > 180
+      ? `<details><summary><code class="command-text">${escapeHTML(lines[0].length > 160 ? lines[0].slice(0, 160) + '…' : lines[0])}</code></summary><code class="command-text full">${escapeHTML(command)}</code></details>`
+      : `<code class="command-text">${escapeHTML(command)}</code>`;
+    return `<tr><th scope="row">${code}</th>${counts.map((count, index) =>
+      `<td class="count ${count ? 'present' : 'missing'}" style="--run-color:${runs[index].color}">${numbers.format(count)}</td>`).join('')}</tr>`;
+  }).join('');
+  target.innerHTML = `<div class="table-wrap" tabindex="0" role="region" aria-label="Command counts by folder"><table>
+    <thead><tr><th scope="col">Shell command</th>${runs.map((run) =>
+      `<th scope="col" class="run" style="--run-color:${run.color}">${escapeHTML(run.name)}</th>`).join('')}</tr></thead>
+    <tbody>${shown}</tbody></table></div>`;
+}
+
+function render() {
+  const comparable = runs.length >= 2;
+  for (const option of filter.options) option.disabled = option.value !== 'all' && !comparable;
+  if (!comparable) filter.value = 'all';
+  renderSummaries();
+  renderComparison();
+}
+
+async function addFolder(name, files) {
+  const rollouts = files.filter(({name}) => /\.jsonl$/i.test(name));
+  if (!rollouts.length) {
+    status.textContent = `No .jsonl files found in ${name}.`;
+    return;
+  }
+  status.textContent = `Reading ${name}…`;
+  const threads = [];
+  const errors = [];
+  for (const item of rollouts) {
+    try {
+      const file = item.getFile ? await item.getFile() : item;
+      threads.push(parseRollout(await file.text(), item.webkitRelativePath || item.name));
+    } catch (error) {
+      errors.push(`${item.name}: ${error.message}`);
+    }
+  }
+  if (threads.length) {
+    const id = nextRun++;
+    runs.push(summarizeFolder(name, threads, colors[id % colors.length], id));
+    render();
+  }
+  status.textContent = [
+    threads.length ? `Loaded ${threads.length} rollout file${threads.length === 1 ? '' : 's'} from ${name}.` : `Could not load ${name}.`,
+    ...errors,
+  ].join('\n');
+}
+
+async function readDirectory(handle) {
+  const files = [];
+  for await (const entry of handle.values()) {
+    if (entry.kind === 'directory') files.push(...await readDirectory(entry));
+    else if (/\.jsonl$/i.test(entry.name)) files.push(entry);
+  }
+  return files;
+}
+
+addButton.addEventListener('click', async () => {
+  if (typeof window.showDirectoryPicker !== 'function') {
+    folderInput.click();
+    return;
+  }
+  addButton.disabled = true;
+  try {
+    const handle = await window.showDirectoryPicker({id: 'trajectory-comparison', mode: 'read'});
+    await addFolder(handle.name, await readDirectory(handle));
+  } catch (error) {
+    if (error.name === 'SecurityError') folderInput.click();
+    else if (error.name !== 'AbortError') status.textContent = `Could not open folder. ${error.message}`;
+  } finally { addButton.disabled = false; }
+});
+
+folderInput.addEventListener('change', async () => {
+  const folders = new Map();
+  for (const file of folderInput.files) {
+    const name = file.webkitRelativePath.split('/')[0] || 'Selected folder';
+    if (!folders.has(name)) folders.set(name, []);
+    folders.get(name).push(file);
+  }
+  folderInput.value = '';
+  addButton.disabled = true;
+  try {
+    for (const [name, files] of folders) await addFolder(name, files);
+  } finally { addButton.disabled = false; }
+});
+
+document.getElementById('clear').addEventListener('click', () => {
+  runs.length = 0;
+  status.textContent = '';
+  search.value = '';
+  filter.value = 'all';
+  render();
+  addButton.focus();
+});
+document.getElementById('runs').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-remove]');
+  if (!button) return;
+  const index = runs.findIndex((run) => run.id === Number(button.dataset.remove));
+  if (index < 0) return;
+  runs.splice(index, 1);
+  status.textContent = 'Folder removed from comparison.';
+  render();
+  addButton.focus();
+});
+search.addEventListener('input', renderComparison);
+filter.addEventListener('change', renderComparison);
+</script>
+</body>
+</html>
